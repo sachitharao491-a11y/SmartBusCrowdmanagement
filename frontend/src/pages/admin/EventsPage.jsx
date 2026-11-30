@@ -25,10 +25,6 @@ function EventsPage() {
 
   return (
     <div>
-      <h2 style={{ fontSize: 'var(--text-xl)', fontWeight: 700, color: 'var(--color-primary)', marginBottom: 'var(--space-lg)' }}>
-        Occupancy Events
-      </h2>
-
       {/* Filters */}
       <div style={{ display: 'flex', gap: 'var(--space-sm)', marginBottom: 'var(--space-lg)', flexWrap: 'wrap' }}>
         <select className="form-select" style={{ width: 'auto' }} value={typeFilter} onChange={(e) => { setTypeFilter(e.target.value); setPage(1); }}>

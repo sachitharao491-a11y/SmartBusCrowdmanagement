@@ -18,7 +18,7 @@ from app.db.session import async_session_factory, engine
 from validate_gtfs import main as validate_gtfs
 
 
-BATCH_SIZE = 2000
+BATCH_SIZE = 20000
 GTFS_MODELS = (
     models.TransitFeedImport,
     models.TransitFeedAttribution,

@@ -53,3 +53,13 @@ alembic.ini.local
 *.log
 logs/
 backend/smart_bus.db
+
+# Local project data and uploaded reference files
+README.md
+b17353f8-2637-4d1d-910d-a2b73677c3a7.csv
+bmrcl.zip
+fda5d502-4e92-4616-a9a1-bd5d2abfb3f7.csv
+mdb-2595-202611100148.zip
+smart_bus.db
+Smart_Bus_Crowd_Management_Antigravity_Master_Prompt.txt
+Smart-Bus-Frontend-Prompt.docx

@@ -38,7 +38,7 @@ function StopManagementPage() {
   return (
     <div>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-lg)' }}>
-        <h2 style={{ fontSize: 'var(--text-xl)', fontWeight: 700, color: 'var(--color-primary)' }}>Stop Management</h2>
+        <span />
         <button className="btn btn-primary" onClick={openCreate}><Plus size={16} /> Add Stop</button>
       </div>
 

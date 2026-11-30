@@ -366,6 +366,48 @@ async def get_transit_route(
     }
 
 
+@router.get("/transit/stops")
+async def list_transit_stops(
+    page: int = Query(1, ge=1),
+    page_size: int = Query(25, ge=1, le=100),
+    search: Optional[str] = None,
+    db: AsyncSession = Depends(get_db),
+):
+    """Search stops from the active imported GTFS feed."""
+    feed = await get_active_transit_feed(db)
+    query = select(TransitFeedStop).where(TransitFeedStop.feed_id == feed.id)
+    count_query = select(func.count(TransitFeedStop.gtfs_stop_id)).where(TransitFeedStop.feed_id == feed.id)
+    if search:
+        term = f"%{search.strip()}%"
+        filter_by_search = or_(
+            TransitFeedStop.stop_name.ilike(term),
+            TransitFeedStop.stop_code.ilike(term),
+            TransitFeedStop.gtfs_stop_id.ilike(term),
+        )
+        query = query.where(filter_by_search)
+        count_query = count_query.where(filter_by_search)
+    total = (await db.execute(count_query)).scalar_one()
+    stops = (await db.execute(
+        query.order_by(TransitFeedStop.stop_name, TransitFeedStop.gtfs_stop_id)
+        .offset((page - 1) * page_size).limit(page_size)
+    )).scalars().all()
+    return {
+        "items": [{
+            "id": stop.gtfs_stop_id,
+            "stop_code": stop.stop_code,
+            "stop_name": stop.stop_name,
+            "latitude": stop.latitude,
+            "longitude": stop.longitude,
+            "parent_station": stop.parent_station,
+        } for stop in stops],
+        "feed": transit_feed_summary(feed),
+        "total": total,
+        "page": page,
+        "page_size": page_size,
+        "total_pages": (total + page_size - 1) // page_size if total else 0,
+    }
+
+
 @router.get("/transit/routes/{route_id}/shapes/{shape_id}")
 async def get_transit_route_shape(
     route_id: str,

@@ -41,9 +41,6 @@ function AssignmentManagementPage() {
 
   return (
     <div>
-      <h2 style={{ fontSize: 'var(--text-xl)', fontWeight: 700, color: 'var(--color-primary)', marginBottom: 'var(--space-lg)' }}>
-        Bus-route assignments
-      </h2>
       <form className="card" onSubmit={submit} style={{ marginBottom: 'var(--space-lg)' }}>
         <h3 className="card-title">Assign a bus to a route</h3>
         <p style={{ color: 'var(--color-text-secondary)', fontSize: 'var(--text-sm)' }}>

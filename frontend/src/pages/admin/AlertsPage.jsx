@@ -24,10 +24,6 @@ function AlertsPage() {
 
   return (
     <div>
-      <h2 style={{ fontSize: 'var(--text-xl)', fontWeight: 700, color: 'var(--color-primary)', marginBottom: 'var(--space-lg)' }}>
-        Alerts
-      </h2>
-
       {data?.items?.length === 0 ? (
         <EmptyState title="No alerts" message="Everything is running smoothly." />
       ) : (

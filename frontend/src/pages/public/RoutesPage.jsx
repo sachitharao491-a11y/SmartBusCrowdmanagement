@@ -1,13 +1,14 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Map, Search } from 'lucide-react';
 import { publicApi } from '../../services/api.js';
 import { useApi } from '../../hooks/useApi.js';
 import { LoadingSpinner, EmptyState, ErrorState } from '../../components/common/StatusStates.jsx';
 
 function RoutesPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useState(searchParams.get('q') || '');
   const { data, loading, error, refetch } = useApi(
     () => publicApi.getTransitRoutes({ page, page_size: 25, ...(search && { search }) }),
     [page, search]
@@ -15,9 +16,7 @@ function RoutesPage() {
 
   return (
     <div>
-      <h1 style={{ fontSize: 'var(--text-2xl)', fontWeight: 700, color: 'var(--color-primary)', marginBottom: 'var(--space-md)' }}>
-        Bus Routes
-      </h1>
+      <div className="public-page-heading"><span className="eyebrow">BMTC network directory</span><h1>Bus routes</h1><p>Browse routes and trip patterns from the available transit feed.</p></div>
 
       {data?.feed && (
         <div className="alert alert-info" style={{ marginBottom: 'var(--space-lg)' }}>
@@ -31,7 +30,7 @@ function RoutesPage() {
         </div>
       )}
 
-      <form onSubmit={(event) => { event.preventDefault(); setPage(1); refetch(); }} style={{ display: 'flex', gap: 'var(--space-sm)', marginBottom: 'var(--space-lg)', maxWidth: '520px' }}>
+      <form onSubmit={(event) => { event.preventDefault(); setPage(1); setSearchParams(search ? { q: search } : {}); refetch(); }} style={{ display: 'flex', gap: 'var(--space-sm)', marginBottom: 'var(--space-lg)', maxWidth: '520px' }}>
         <div style={{ position: 'relative', flex: 1 }}>
           <Search size={18} style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)' }} />
           <input

@@ -62,6 +62,10 @@ export const publicApi = {
     const qs = new URLSearchParams(params).toString();
     return request(`/api/v1/public/transit/routes?${qs}`, { skipAuth: true });
   },
+  getTransitStops: (params = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return request(`/api/v1/public/transit/stops?${qs}`, { skipAuth: true });
+  },
   getTransitRoute: (routeId, params = {}) => {
     const qs = new URLSearchParams(params).toString();
     return request(`/api/v1/public/transit/routes/${encodeURIComponent(routeId)}?${qs}`, { skipAuth: true });

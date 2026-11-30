@@ -1,17 +1,18 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { adminApi } from '../../services/api.js';
 import { useApi } from '../../hooks/useApi.js';
 import { LoadingSpinner, ErrorState } from '../../components/common/StatusStates.jsx';
 import { getCrowdInfo } from '../../utils/helpers.js';
-import { Bus, Map, MapPin, Cpu, AlertTriangle, Activity, Radio } from 'lucide-react';
+import { Bus, Map, MapPin, Cpu, AlertTriangle, Activity, BarChart3, Radio, Settings2, ShieldCheck, TrendingUp, Upload } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 
 const CROWD_COLORS = {
-  LOW: '#38a169',
-  MODERATE: '#d69e2e',
-  HIGH: '#dd6b20',
-  VERY_HIGH: '#e53e3e',
-  OVER_CAPACITY: '#9b2c2c',
+  LOW: '#16a34a',
+  MODERATE: '#f59e0b',
+  HIGH: '#ea580c',
+  VERY_HIGH: '#dc2626',
+  OVER_CAPACITY: '#dc2626',
   UNKNOWN: '#a0aec0',
 };
 
@@ -26,13 +27,13 @@ function DashboardPage() {
 
   // Stat cards
   const stats = [
-    { label: 'Total Buses', value: overview.total_buses, icon: Bus, color: '#3182ce' },
+    { label: 'Total Buses', value: overview.total_buses, icon: Bus, color: '#1e4fd8' },
     { label: 'Active Buses', value: overview.active_buses, icon: Bus, color: '#38a169' },
-    { label: 'Routes', value: overview.total_routes, icon: Map, color: '#d69e2e' },
-    { label: 'Stops', value: overview.total_stops, icon: MapPin, color: '#805ad5' },
-    { label: 'Gateways', value: overview.total_gateways, icon: Radio, color: '#2b6cb0' },
-    { label: 'Sensors', value: overview.total_sensors, icon: Cpu, color: '#319795' },
-    { label: 'Total Events', value: overview.total_events, icon: Activity, color: '#4a5568' },
+    { label: 'Routes', value: overview.total_routes, icon: Map, color: '#3b82f6' },
+    { label: 'Stops', value: overview.total_stops, icon: MapPin, color: '#315caa' },
+    { label: 'Gateways', value: overview.total_gateways, icon: Radio, color: '#5276b2' },
+    { label: 'Sensors', value: overview.total_sensors, icon: Cpu, color: '#315caa' },
+    { label: 'Total Events', value: overview.total_events, icon: Activity, color: '#526987' },
     { label: 'Open Alerts', value: overview.unacknowledged_alerts, icon: AlertTriangle, color: overview.unacknowledged_alerts > 0 ? '#e53e3e' : '#38a169' },
   ];
 
@@ -154,6 +155,34 @@ function DashboardPage() {
           </div>
         </div>
       )}
+
+      <section className="admin-modules">
+        <div className="admin-module-heading"><div><span className="eyebrow">Workspace</span><h2>All operations modules</h2></div></div>
+        {[
+          { group: 'Operations', items: [
+            { to: '/admin/live', icon: Activity, title: 'Live fleet monitor', text: 'Current occupancy and capacity' },
+            { to: '/admin/counts', icon: Radio, title: 'Passenger counts', text: 'Entry and exit events' },
+            { to: '/admin/buses', icon: Bus, title: 'Bus management', text: 'Fleet records and capacities' },
+            { to: '/admin/sensors', icon: Cpu, title: 'Sensor management', text: 'Gateways and sensor status' },
+          ] },
+          { group: 'Network', items: [
+            { to: '/admin/stops', icon: MapPin, title: 'Stop management', text: 'Stop directory and coordinates' },
+            { to: '/admin/routes', icon: Map, title: 'Route management', text: 'Routes and stop sequences' },
+            { to: '/admin/route-mapping', icon: Map, title: 'BMTC route mapping', text: 'Compare imported routes' },
+          ] },
+          { group: 'Data & insights', items: [
+            { to: '/admin/upload', icon: Upload, title: 'Data upload', text: 'Validate historical event files' },
+            { to: '/admin/analytics', icon: BarChart3, title: 'Analytics', text: 'Demand and occupancy trends' },
+            { to: '/admin/predictions', icon: TrendingUp, title: 'Predictions', text: 'Estimate short-term event demand' },
+            { to: '/admin/heatmaps', icon: Map, title: 'Heatmaps', text: 'Inspect route intensity' },
+          ] },
+          { group: 'Control', items: [
+            { to: '/admin/alerts', icon: AlertTriangle, title: 'Alerts', text: 'Review and acknowledge alerts' },
+            { to: '/admin/allocation', icon: Settings2, title: 'Bus allocation', text: 'Compare route supply and load' },
+            { to: '/admin/integrity', icon: ShieldCheck, title: 'Data integrity', text: 'Review sensor event checks' },
+          ] },
+        ].map(({ group, items }) => <section className="admin-module-group" key={group}><h3>{group}</h3><div className="admin-module-grid">{items.map(({ to, icon: Icon, title, text }) => <Link className="admin-module-card" to={to} key={to}><span><Icon size={18} /></span><div><strong>{title}</strong><small>{text}</small></div><span className="module-arrow">›</span></Link>)}</div></section>)}
+      </section>
     </div>
   );
 }

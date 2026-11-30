@@ -32,9 +32,6 @@ function AnalyticsPage() {
 
   return (
     <div>
-      <h2 style={{ fontSize: 'var(--text-xl)', fontWeight: 700, color: 'var(--color-primary)', marginBottom: 'var(--space-lg)' }}>
-        Analytics & Reports
-      </h2>
       <div className="alert alert-info" style={{ marginBottom: 'var(--space-lg)' }}>
         Analytics are calculated from persisted bus, occupancy, and event records. Empty charts mean no matching real records have been received.
       </div>

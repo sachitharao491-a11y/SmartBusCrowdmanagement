@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { adminApi } from '../../services/api.js';
 import { useApi, useAutoRefresh } from '../../hooks/useApi.js';
 import { LoadingSpinner, EmptyState, ErrorState } from '../../components/common/StatusStates.jsx';
@@ -6,6 +7,8 @@ import { Plus, Edit, Trash2, RotateCcw, Radio, Unplug } from 'lucide-react';
 import { getCrowdInfo } from '../../utils/helpers.js';
 
 function BusManagementPage() {
+  const [searchParams] = useSearchParams();
+  const search = searchParams.get('search') || '';
   const [page, setPage] = useState(1);
   const [showModal, setShowModal] = useState(false);
   const [editBus, setEditBus] = useState(null);
@@ -15,7 +18,7 @@ function BusManagementPage() {
   const [sensorForm, setSensorForm] = useState({ gateway_identifier: '', sensor_identifier: '', serial_port: '', baud_rate: 9600, sensor_type: 'IR_BEAM', position: 'entry' });
   const [sensorError, setSensorError] = useState('');
 
-  const { data, loading, error, refetch } = useApi(() => adminApi.getBuses({ page, page_size: 20, is_active: true }), [page]);
+  const { data, loading, error, refetch } = useApi(() => adminApi.getBuses({ page, page_size: 20, is_active: true, ...(search && { search }) }), [page, search]);
   const { data: snapshots, loading: snapshotLoading, error: snapshotError, refetch: refetchSnapshots } = useApi(() => adminApi.getSnapshots());
   const { data: gatewayData, error: gatewayError, refetch: refetchGateways } = useAutoRefresh(() => adminApi.getGateways({ page_size: 100 }), 10000);
   const { data: sensorData, error: sensorDataError, refetch: refetchSensors } = useApi(() => adminApi.getSensors({ page_size: 100 }));
@@ -78,7 +81,7 @@ function BusManagementPage() {
       {sensorDataError && <div className="alert alert-danger">Sensor configuration could not be loaded. <button className="btn btn-secondary btn-sm" onClick={refetchSensors}>Retry</button></div>}
       {snapshotError && <div className="alert alert-danger">Passenger count data could not be loaded. <button className="btn btn-secondary btn-sm" onClick={refetchSnapshots}>Retry</button></div>}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-lg)' }}>
-        <h2 style={{ fontSize: 'var(--text-xl)', fontWeight: 700, color: 'var(--color-primary)' }}>Bus Fleet Management</h2>
+        <span />
         <button className="btn btn-primary" onClick={openCreate}><Plus size={16} /> Add Bus</button>
       </div>
 

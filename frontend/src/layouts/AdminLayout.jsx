@@ -2,158 +2,62 @@ import React, { useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.jsx';
 import {
-  LayoutDashboard, Bus, Map, MapPin, Cpu, Activity, Link2,
-  AlertTriangle, BarChart3, LogOut, Menu, X,
+  Activity, AlertTriangle, BarChart3, Bus, ChevronLeft, ChevronRight, Cpu,
+  Database, Gauge, LayoutDashboard, LogOut, Map, MapPin, Menu, Radio,
+  Search, Settings2, ShieldCheck, TrendingUp, Upload,
 } from 'lucide-react';
+
+const groups = [
+  { label: 'Overview', items: [{ to: '/admin', label: 'Dashboard', icon: LayoutDashboard }] },
+  { label: 'Operations', items: [
+    { to: '/admin/live', label: 'Live fleet', icon: Gauge },
+    { to: '/admin/counts', label: 'Passenger counts', icon: Activity },
+    { to: '/admin/buses', label: 'Bus management', icon: Bus },
+    { to: '/admin/sensors', label: 'Sensor management', icon: Cpu },
+    { to: '/admin/assignments', label: 'Bus-route assignments', icon: Settings2 },
+    { to: '/admin/allocation', label: 'Demand-based allocation', icon: TrendingUp },
+  ] },
+  { label: 'Network', items: [
+    { to: '/admin/stops', label: 'Stop management', icon: MapPin },
+    { to: '/admin/routes', label: 'Route management', icon: Map },
+    { to: '/admin/route-mapping', label: 'BMTC route mapping', icon: Radio },
+  ] },
+  { label: 'Data & insights', items: [
+    { to: '/admin/upload', label: 'Data upload', icon: Upload },
+    { to: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
+    { to: '/admin/predictions', label: 'Predictions', icon: Activity },
+    { to: '/admin/heatmaps', label: 'Heatmaps', icon: Map },
+    { to: '/admin/integrity', label: 'Data integrity', icon: ShieldCheck },
+  ] },
+  { label: 'Control', items: [{ to: '/admin/alerts', label: 'Alerts', icon: AlertTriangle }] },
+];
 
 function AdminLayout() {
   const { user, logout } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [globalSearch, setGlobalSearch] = useState('');
+  const current = groups.flatMap((group) => group.items).find((item) => item.to === location.pathname) || { label: 'Admin Console', to: '/admin' };
+  const logoutAndReturn = () => { logout(); navigate('/admin/login'); };
+  const submitSearch = (event) => { event.preventDefault(); navigate(`/admin/buses${globalSearch.trim() ? `?search=${encodeURIComponent(globalSearch.trim())}` : ''}`); };
+  const initials = (user?.display_name || user?.email || 'AD').split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
 
-  const handleLogout = () => {
-    logout();
-    navigate('/admin/login');
-  };
-
-  const navItems = [
-    { to: '/admin', label: 'Dashboard', icon: LayoutDashboard },
-    { to: '/admin/buses', label: 'Buses', icon: Bus },
-    { to: '/admin/routes', label: 'Routes', icon: Map },
-    { to: '/admin/assignments', label: 'Bus-route assignments', icon: Link2 },
-    { to: '/admin/stops', label: 'Stops', icon: MapPin },
-    { to: '/admin/sensors', label: 'Sensors & Gateways', icon: Cpu },
-    { to: '/admin/events', label: 'Occupancy Events', icon: Activity },
-    { to: '/admin/alerts', label: 'Alerts', icon: AlertTriangle },
-    { to: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
-  ];
-
-  return (
-    <div style={{ display: 'flex', minHeight: '100vh' }}>
-      {/* Sidebar */}
-      <aside style={{
-        width: sidebarOpen ? 'var(--sidebar-width)' : '60px',
-        background: 'var(--color-bg-sidebar)',
-        color: 'var(--color-text-inverse)',
-        display: 'flex',
-        flexDirection: 'column',
-        transition: 'width 0.2s',
-        overflow: 'hidden',
-        flexShrink: 0,
-      }}>
-        {/* Sidebar Header */}
-        <div style={{
-          padding: 'var(--space-md)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          borderBottom: '1px solid rgba(255,255,255,0.1)',
-          minHeight: 'var(--header-height)',
-        }}>
-          {sidebarOpen && (
-            <div>
-              <div style={{ fontWeight: 700, fontSize: 'var(--text-base)' }}>Admin Panel</div>
-              <div style={{ fontSize: 'var(--text-xs)', opacity: 0.6 }}>Smart Bus</div>
-            </div>
-          )}
-          <button
-            onClick={() => setSidebarOpen(!sidebarOpen)}
-            style={{ background: 'none', border: 'none', color: 'white', cursor: 'pointer', padding: '4px' }}
-            aria-label="Toggle sidebar"
-          >
-            {sidebarOpen ? <X size={20} /> : <Menu size={20} />}
-          </button>
-        </div>
-
-        {/* Nav Items */}
-        <nav style={{ flex: 1, padding: 'var(--space-sm)' }}>
-          {navItems.map(({ to, label, icon: Icon }) => {
-            const active = location.pathname === to;
-            return (
-              <Link
-                key={to}
-                to={to}
-                style={{
-                  display: 'flex', alignItems: 'center', gap: 'var(--space-sm)',
-                  padding: '0.625rem 0.75rem',
-                  color: 'white',
-                  textDecoration: 'none',
-                  borderRadius: 'var(--radius-sm)',
-                  fontSize: 'var(--text-sm)',
-                  backgroundColor: active ? 'rgba(255,255,255,0.15)' : 'transparent',
-                  fontWeight: active ? 600 : 400,
-                  marginBottom: '2px',
-                  whiteSpace: 'nowrap',
-                }}
-                title={label}
-              >
-                <Icon size={18} />
-                {sidebarOpen && <span>{label}</span>}
-              </Link>
-            );
-          })}
-        </nav>
-
-        {/* User / Logout */}
-        <div style={{
-          padding: 'var(--space-md)',
-          borderTop: '1px solid rgba(255,255,255,0.1)',
-        }}>
-          {sidebarOpen && user && (
-            <div style={{ fontSize: 'var(--text-xs)', marginBottom: 'var(--space-sm)', opacity: 0.7 }}>
-              {user.display_name}
-            </div>
-          )}
-          <button
-            onClick={handleLogout}
-            style={{
-              display: 'flex', alignItems: 'center', gap: 'var(--space-sm)',
-              width: '100%',
-              padding: '0.5rem 0.75rem',
-              background: 'rgba(255,255,255,0.1)',
-              color: 'white',
-              border: 'none',
-              borderRadius: 'var(--radius-sm)',
-              cursor: 'pointer',
-              fontSize: 'var(--text-sm)',
-            }}
-          >
-            <LogOut size={16} />
-            {sidebarOpen && <span>Logout</span>}
-          </button>
-          {sidebarOpen && (
-            <Link to="/" style={{ display: 'block', marginTop: 'var(--space-sm)', fontSize: 'var(--text-xs)', color: 'rgba(255,255,255,0.5)', textDecoration: 'none' }}>
-              ← Back to public site
-            </Link>
-          )}
-        </div>
-      </aside>
-
-      {/* Main Area */}
-      <div style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'auto' }}>
-        {/* Top bar */}
-        <header style={{
-          height: 'var(--header-height)',
-          background: 'var(--color-bg-white)',
-          borderBottom: '1px solid var(--color-border)',
-          display: 'flex',
-          alignItems: 'center',
-          padding: '0 var(--space-lg)',
-          boxShadow: 'var(--shadow-sm)',
-        }}>
-          <h1 style={{ fontSize: 'var(--text-lg)', fontWeight: 600, color: 'var(--color-primary)' }}>
-            {navItems.find(n => n.to === location.pathname)?.label || 'Admin'}
-          </h1>
-        </header>
-
-        {/* Content */}
-        <main style={{ flex: 1, padding: 'var(--space-lg)', background: 'var(--color-bg)' }}>
-          <Outlet />
-        </main>
-      </div>
+  return <div className={`admin-shell ${collapsed ? 'is-collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
+    <aside className="admin-sidebar">
+      <Link className="admin-brand" to="/admin"><span className="admin-brand-icon"><Bus size={19} /></span>{!collapsed && <span><strong>Smart Bus</strong><small>BMTC · Operations</small></span>}</Link>
+      <button className="sidebar-collapse" type="button" onClick={() => setCollapsed(!collapsed)} aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}>{collapsed ? <ChevronRight size={16} /> : <ChevronLeft size={16} />}</button>
+      <nav className="admin-nav" aria-label="Admin navigation">{groups.map((group) => <section className="admin-nav-group" key={group.label}>{!collapsed && <h2>{group.label}</h2>}{group.items.map(({ to, label, icon: Icon }) => <Link onClick={() => setMobileOpen(false)} title={collapsed ? label : undefined} aria-current={location.pathname === to ? 'page' : undefined} className={`admin-nav-link ${location.pathname === to ? 'active' : ''}`} key={to} to={to}><Icon size={17} /><span>{label}</span></Link>)}</section>)}</nav>
+      <div className="admin-sidebar-bottom"><Link to="/" className="admin-public-link"><Bus size={16} /><span>Public portal</span></Link><button type="button" className="admin-logout" onClick={logoutAndReturn}><LogOut size={16} /><span>Sign out</span></button></div>
+    </aside>
+    {mobileOpen && <button className="admin-scrim" type="button" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
+    <div className="admin-workspace">
+      <header className="admin-topbar"><button type="button" className="admin-mobile-menu" aria-label="Open navigation" onClick={() => setMobileOpen(true)}><Menu size={19} /></button><div className="admin-crumb"><Link to="/admin">Admin</Link><span>/</span><strong>{current.label}</strong></div><form className="admin-global-search" onSubmit={submitSearch}><Search size={16} /><input value={globalSearch} onChange={(event) => setGlobalSearch(event.target.value)} aria-label="Search buses" placeholder="Search buses…" /></form><Link to="/admin/alerts" className="admin-bell" aria-label="Open alerts"><AlertTriangle size={18} /></Link><button type="button" className="admin-user" title={user?.email || 'Administrator'}><span className="admin-avatar">{initials}</span><span className="admin-user-name">{user?.display_name || 'Administrator'}</span></button></header>
+      <main className="admin-content"><div className="admin-page-heading"><div><span className="eyebrow">Smart Bus · Operator workspace</span><h1>{current.label}</h1></div><span className="admin-session"><span className="live-dot" /> Authenticated session</span></div><Outlet /></main>
+      <footer className="admin-footer"><span><Database size={13} /> Smart Bus Crowd Management</span><span>Operational data from configured sensors and routes</span></footer>
     </div>
-  );
+  </div>;
 }
 
 export default AdminLayout;

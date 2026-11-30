@@ -7,9 +7,10 @@ import HomePage from './pages/public/HomePage.jsx';
 import BusListPage from './pages/public/BusListPage.jsx';
 import BusDetailPage from './pages/public/BusDetailPage.jsx';
 import RoutesPage from './pages/public/RoutesPage.jsx';
+import SearchPage from './pages/public/SearchPage.jsx';
 import RouteDetailPage from './pages/public/RouteDetailPage.jsx';
 import AboutPage from './pages/public/AboutPage.jsx';
-import FeatureUnavailablePage from './pages/public/FeatureUnavailablePage.jsx';
+import PublicFeaturePage, { FeedNetworkMap } from './pages/public/PublicFeaturePage.jsx';
 import LoginPage from './pages/admin/LoginPage.jsx';
 import SignupPage from './pages/admin/SignupPage.jsx';
 import DashboardPage from './pages/admin/DashboardPage.jsx';
@@ -21,6 +22,7 @@ import SensorManagementPage from './pages/admin/SensorManagementPage.jsx';
 import EventsPage from './pages/admin/EventsPage.jsx';
 import AlertsPage from './pages/admin/AlertsPage.jsx';
 import AnalyticsPage from './pages/admin/AnalyticsPage.jsx';
+import { AdminLivePage, RouteMappingPage, IntegrityPage, HeatmapsPage, PredictionsPage, AllocationPage, UploadPage } from './pages/admin/AdminFeaturePages.jsx';
 import ProtectedRoute from './components/common/ProtectedRoute.jsx';
 
 function App() {
@@ -31,11 +33,24 @@ function App() {
         <Route element={<PublicLayout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/buses" element={<BusListPage />} />
+          <Route path="/live" element={<BusListPage />} />
           <Route path="/buses/:busId" element={<BusDetailPage />} />
+          <Route path="/bus/:busId" element={<BusDetailPage />} />
           <Route path="/routes" element={<RoutesPage />} />
           <Route path="/routes/:routeId" element={<RouteDetailPage />} />
-          <Route path="/live-map" element={<FeatureUnavailablePage title="Live Bus Map" requirement="An authorized real-time vehicle location feed and bus identifier mapping are required before live positions can be shown." />} />
-          <Route path="/predictions" element={<FeatureUnavailablePage title="Crowd Predictions" requirement="Validated historical occupancy records and verified bus capacities are required before predictions can be assessed." />} />
+          <Route path="/route/:routeId" element={<RouteDetailPage />} />
+          <Route path="/map" element={<FeedNetworkMap />} />
+          <Route path="/search" element={<SearchPage />} />
+          <Route path="/arrivals" element={<PublicFeaturePage />} />
+          <Route path="/tracking" element={<PublicFeaturePage />} />
+          <Route path="/stops/crowd" element={<PublicFeaturePage />} />
+          <Route path="/recommend/boarding" element={<PublicFeaturePage />} />
+          <Route path="/recommend/route" element={<PublicFeaturePage />} />
+          <Route path="/compare" element={<PublicFeaturePage />} />
+          <Route path="/heatmap" element={<PublicFeaturePage />} />
+          <Route path="/help" element={<AboutPage />} />
+          <Route path="/live-map" element={<PublicFeaturePage />} />
+          <Route path="/predictions" element={<PublicFeaturePage />} />
           <Route path="/about" element={<AboutPage />} />
         </Route>
 
@@ -55,6 +70,14 @@ function App() {
             <Route path="/admin/events" element={<EventsPage />} />
             <Route path="/admin/alerts" element={<AlertsPage />} />
             <Route path="/admin/analytics" element={<AnalyticsPage />} />
+            <Route path="/admin/live" element={<AdminLivePage />} />
+            <Route path="/admin/counts" element={<EventsPage />} />
+            <Route path="/admin/upload" element={<UploadPage />} />
+            <Route path="/admin/predictions" element={<PredictionsPage />} />
+            <Route path="/admin/heatmaps" element={<HeatmapsPage />} />
+            <Route path="/admin/allocation" element={<AllocationPage />} />
+            <Route path="/admin/integrity" element={<IntegrityPage />} />
+            <Route path="/admin/route-mapping" element={<RouteMappingPage />} />
           </Route>
         </Route>
 

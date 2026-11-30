@@ -1,78 +1,16 @@
 import React from 'react';
+import { Activity, ArrowDown, ArrowUp, Cpu, Database, ShieldCheck } from 'lucide-react';
 
 function AboutPage() {
-  return (
-    <div style={{ maxWidth: '800px' }}>
-      <h1 style={{ fontSize: 'var(--text-2xl)', fontWeight: 700, color: 'var(--color-primary)', marginBottom: 'var(--space-lg)' }}>
-        About Smart Bus Crowd Management
-      </h1>
-
-      <div className="card" style={{ marginBottom: 'var(--space-lg)' }}>
-        <h2 style={{ fontSize: 'var(--text-lg)', fontWeight: 600, color: 'var(--color-primary)', marginBottom: 'var(--space-md)' }}>
-          What is this system?
-        </h2>
-        <p style={{ color: 'var(--color-text-secondary)', lineHeight: 1.7 }}>
-          The Smart Bus Crowd Management System is an academic prototype that estimates bus
-          occupancy using sensor-based passenger counting. It records entry and exit events
-          from sensors mounted at bus doors and calculates the estimated number of passengers
-          on board.
-        </p>
-      </div>
-
-      <div className="card" style={{ marginBottom: 'var(--space-lg)' }}>
-        <h2 style={{ fontSize: 'var(--text-lg)', fontWeight: 600, color: 'var(--color-primary)', marginBottom: 'var(--space-md)' }}>
-          How does it work?
-        </h2>
-        <ul style={{ color: 'var(--color-text-secondary)', lineHeight: 1.8, paddingLeft: 'var(--space-lg)' }}>
-          <li>Sensors (e.g., infrared beam, time-of-flight) are placed at bus entry/exit doors.</li>
-          <li>When a passenger boards, the sensor registers an ENTRY event (+1).</li>
-          <li>When a passenger exits, the sensor registers an EXIT event (−1).</li>
-          <li>The system tracks the running total to estimate current occupancy.</li>
-          <li>Occupancy percentage and crowd level are calculated from the bus capacity.</li>
-        </ul>
-      </div>
-
-      <div className="card" style={{ marginBottom: 'var(--space-lg)' }}>
-        <h2 style={{ fontSize: 'var(--text-lg)', fontWeight: 600, color: 'var(--color-primary)', marginBottom: 'var(--space-md)' }}>
-          Important limitations
-        </h2>
-        <div className="alert alert-warning">
-          <ul style={{ lineHeight: 1.8, paddingLeft: 'var(--space-lg)' }}>
-            <li>Occupancy is an <strong>estimate</strong>, not a precise count.</li>
-            <li>Sensor accuracy depends on hardware quality, placement, and calibration.</li>
-            <li>Errors can accumulate over time (sensor drift), requiring periodic reconciliation.</li>
-            <li>Multiple passengers passing simultaneously may not all be detected.</li>
-            <li>Counts and connection states are shown only after they are received from a configured hardware bridge.</li>
-            <li>This is NOT an official government or transit authority system.</li>
-          </ul>
-        </div>
-      </div>
-
-      <div className="card" style={{ marginBottom: 'var(--space-lg)' }}>
-        <h2 style={{ fontSize: 'var(--text-lg)', fontWeight: 600, color: 'var(--color-primary)', marginBottom: 'var(--space-md)' }}>
-          Privacy
-        </h2>
-        <p style={{ color: 'var(--color-text-secondary)', lineHeight: 1.7 }}>
-          This system does not use cameras, facial recognition, or Wi-Fi device detection.
-          It counts anonymous entry/exit events only. No personal data is collected from passengers.
-          The sensors detect physical presence at the door — they do not identify individuals.
-        </p>
-      </div>
-
-      <div className="card">
-        <h2 style={{ fontSize: 'var(--text-lg)', fontWeight: 600, color: 'var(--color-primary)', marginBottom: 'var(--space-md)' }}>
-          Technology
-        </h2>
-        <p style={{ color: 'var(--color-text-secondary)', lineHeight: 1.7 }}>
-          Built with Python (FastAPI), React, and PostgreSQL.
-          Sensor events are ingested through a documented REST API.
-          The system is designed to be hardware-agnostic — various sensor types
-          (IR beam, Time-of-Flight, ultrasonic) can be integrated through the
-          standard event gateway.
-        </p>
-      </div>
+  return <div className="about-page">
+    <div className="public-page-heading"><span className="eyebrow">Help & information</span><h1>How Smart Bus works</h1><p>Understand how onboard sensors estimate crowd levels across the bus network.</p></div>
+    <section className="sensor-explainer card"><div className="sensor-intro"><span className="feature-icon"><Cpu size={20} /></span><div><h2>Anonymous passenger counts</h2><p>Doorway sensors register people entering and leaving. The system uses the running count to estimate how many passengers are on board.</p></div></div><div className="count-flow"><div className="flow-step"><span className="flow-icon board"><ArrowUp size={19} /></span><strong>Boarding</strong><small>Entry event · +1</small></div><span className="flow-connector" /><div className="flow-step flow-bus"><span className="flow-icon"><Activity size={20} /></span><strong>Occupancy estimate</strong><small>Current count ÷ bus capacity</small></div><span className="flow-connector" /><div className="flow-step"><span className="flow-icon exit"><ArrowDown size={19} /></span><strong>Deboarding</strong><small>Exit event · −1</small></div></div></section>
+    <div className="about-grid">
+      <section className="card about-info-card"><span className="about-card-icon"><Database size={18} /></span><h2>Data source</h2><p>Passenger events come from sensors mounted near bus doors and are sent to the system through a hardware gateway. Occupancy and connection status appear when reported by a configured sensor.</p></section>
+      <section className="card about-info-card"><span className="about-card-icon"><ShieldCheck size={18} /></span><h2>Privacy</h2><p>The system counts anonymous entry and exit events. It does not use cameras, facial recognition, or device tracking, and does not identify individual passengers.</p></section>
     </div>
-  );
+    <section className="card about-limitations"><div><span className="eyebrow">Please keep in mind</span><h2>Occupancy is an estimate</h2></div><ul><li>Sensor accuracy depends on hardware quality, placement, and calibration.</li><li>Simultaneous boarding or missed events can affect the running count over time.</li><li>Counts are not official BMTC passenger information and may be unavailable when a sensor is disconnected.</li><li>Route and schedule details are provided by the available transit feed; timings may be scheduled rather than live.</li></ul></section>
+  </div>;
 }
 
 export default AboutPage;

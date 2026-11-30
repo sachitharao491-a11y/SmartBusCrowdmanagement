@@ -33,13 +33,9 @@ function BusListPage() {
 
   return (
     <div>
-      <h1 style={{ fontSize: 'var(--text-2xl)', fontWeight: 700, color: 'var(--color-primary)', marginBottom: 'var(--space-md)' }}>
-        Bus Occupancy
-      </h1>
-
-      <p style={{ color: 'var(--color-text-secondary)', marginBottom: 'var(--space-lg)', fontSize: 'var(--text-sm)' }}>
-        Search for a bus to view its estimated current occupancy. Data is based on sensor-reported events.
-      </p>
+      <div className="public-page-heading"><span className="eyebrow">Commuter tools</span><h1>Live bus occupancy</h1>
+        <p>Find a bus and check its latest sensor-reported crowd level.</p>
+      </div>
 
       {/* Search */}
       <form onSubmit={handleSearch} style={{ display: 'flex', gap: 'var(--space-sm)', marginBottom: 'var(--space-lg)', maxWidth: '500px' }}>

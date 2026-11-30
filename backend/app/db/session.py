@@ -8,13 +8,23 @@ from app.db.base import Base
 
 # Create engine — configure based on backend
 connect_args = {}
+database_url = settings.DATABASE_URL
+if database_url.startswith("postgresql://"):
+    database_url = database_url.replace("postgresql://", "postgresql+asyncpg://", 1)
+
 if settings.is_sqlite:
     connect_args = {"check_same_thread": False}
 
+engine_options = {
+    "echo": settings.APP_DEBUG and False,
+    "connect_args": connect_args,
+}
+if not settings.is_sqlite:
+    engine_options.update({"pool_pre_ping": True, "pool_recycle": 300})
+
 engine = create_async_engine(
-    settings.DATABASE_URL,
-    echo=settings.APP_DEBUG and False,  # Set True for SQL debugging
-    connect_args=connect_args,
+    database_url,
+    **engine_options,
 )
 
 async_session_factory = async_sessionmaker(
