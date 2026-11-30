@@ -171,5 +171,5 @@ pytest tests/ -v
 
 ## License
 
-Academic project — not for production deployment..
+Academic project — not for production deployment.
 #
