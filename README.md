@@ -49,6 +49,8 @@ Access the public app at `http://localhost:5173`, the admin login at `http://loc
 4. The API validates ownership and associations, persists history, and updates the bus occupancy snapshot.
 5. Admin and public pages read current snapshots; stop-count history retains the bus, stop, time, and administrator that recorded it.
 
+The public **Bus arrivals** page and admin **Timetable & arrivals** page combine the active GTFS schedule with fresh BMTC trip updates from Reclaim.city. If the live feed is unavailable or stale, the board falls back to scheduled times and labels them accordingly. The schedules are community sourced and not official BMTC timetable guarantees.
+
 Imported GTFS routes and stops are a separate read-only network directory. Admin bus assignments currently use the operational route/stop records; the route-mapping screen only suggests matches and does not persist a GTFS-to-operational mapping.
 
 For source provenance and real-data requirements, see the [data handoff checklist](docs/data-handoff.md). Never commit `.env` files, credentials, personal passenger data, local databases, or unreviewed source files.

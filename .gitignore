@@ -61,6 +61,7 @@ backend/smart_bus.db
 logs/
 
 # Local project data and uploaded reference files
+/crowd-monitoring-project.zip
 data/incoming/*
 !data/incoming/README.md
 docs/reference/Smart-Bus-Frontend-Prompt.docx

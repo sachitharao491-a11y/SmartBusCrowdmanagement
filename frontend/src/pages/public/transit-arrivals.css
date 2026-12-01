@@ -1,0 +1,43 @@
+.transit-arrivals-page { display: grid; gap: 16px; }
+.transit-arrivals-page.is-admin { max-width: 1200px; }
+.transit-arrivals-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; margin-bottom: 4px; }
+.transit-arrivals-heading h1 { margin: 6px 0; color: #13264a; font-size: 29px; letter-spacing: -.6px; }
+.transit-arrivals-heading p { color: #687891; font-size: 13px; line-height: 1.6; }
+.arrivals-status { display: inline-flex; align-items: center; gap: 7px; padding: 8px 11px; border: 1px solid #dce5f2; border-radius: 999px; color: #65758c; background: white; font-size: 10px; font-weight: 650; white-space: nowrap; }
+.arrivals-status.is-live { border-color: #cfe8d8; color: #16803c; background: #f1fbf4; }
+.transit-arrivals-controls { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; padding: 15px; overflow: visible; }
+.arrival-stop-search,.arrival-route-filter { display: grid; gap: 5px; color: #60718c; font-size: 10px; font-weight: 650; }
+.arrival-stop-search { flex: 1 1 300px; }
+.arrival-search-input { display: flex; align-items: center; gap: 8px; padding: 9px 11px; border: 1px solid #d1ddeb; border-radius: 7px; color: #8090a8; background: #fff; }
+.arrival-search-input input { width: 100%; border: 0; outline: 0; color: #233855; background: transparent; font: inherit; font-size: 12px; }
+.arrival-route-filter select { max-width: 360px; padding: 9px 10px; border: 1px solid #d1ddeb; border-radius: 7px; color: #233855; background: white; font: inherit; font-size: 11px; }
+.arrival-selected-stop { display: flex; align-items: center; gap: 8px; min-width: 170px; color: #1e4fd8; }
+.arrival-selected-stop span { display: grid; gap: 2px; }.arrival-selected-stop strong { color: #233855; font-size: 11px; }.arrival-selected-stop small { color: #8491a5; font-size: 9px; }
+.arrival-refresh { display: inline-flex; align-items: center; gap: 6px; }
+.arrival-search-state,.arrival-search-error { color: #71809a; font-size: 11px; }
+.arrival-stop-results { display: grid; flex: 1 0 100%; max-height: 250px; overflow: auto; border-top: 1px solid #eef2f7; }
+.arrival-stop-results button { display: flex; align-items: center; gap: 10px; padding: 9px 5px; border: 0; border-bottom: 1px solid #eef2f7; color: #40536f; background: white; text-align: left; cursor: pointer; }
+.arrival-stop-results button:hover { background: #f8faff; }.arrival-stop-results button>span:last-child { display: grid; gap: 3px; font-size: 11px; font-weight: 600; }
+.arrival-stop-results small { color: #8491a5; font-size: 9px; font-weight: 400; }.arrival-map-pin { width: 9px; height: 9px; margin: 0 3px; border: 2px solid #1e4fd8; border-radius: 50%; box-shadow: 0 0 0 3px #1e4fd81a; }
+.arrivals-board { overflow: hidden; }
+.arrivals-board-header { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 20px; border-bottom: 1px solid #e8edf4; }
+.arrivals-board-header h2 { margin: 3px 0; color: #1d3152; font-size: 19px; }.arrivals-board-header p { color: #71809a; font-size: 10px; }
+.arrivals-clock { display: inline-flex; align-items: center; gap: 6px; color: #71809a; font-size: 10px; white-space: nowrap; }
+.arrivals-table td { vertical-align: middle; }.arrivals-table td:first-child { min-width: 110px; }.arrivals-table td:nth-child(3) { min-width: 115px; }
+.arrival-route-number { display: block; color: #1e4fd8; font: 700 12px var(--font-mono); }.arrival-vehicle,.arrival-eta { display: block; margin-top: 3px; color: #8491a5; font-size: 9px; }
+.arrival-data-badge { display: inline-block; padding: 4px 7px; border-radius: 999px; font-size: 9px; font-weight: 700; }.arrival-data-badge.live { color: #16803c; background: #eaf7ee; }.arrival-data-badge.scheduled { color: #7a5b12; background: #fbf3dd; }
+.arrivals-board-footer { display: flex; justify-content: space-between; gap: 12px; padding: 12px 20px; border-top: 1px solid #e8edf4; color: #8491a5; font-size: 9px; line-height: 1.5; }
+.arrivals-board-footer span:first-child { display: inline-flex; align-items: flex-start; gap: 6px; }
+.arrivals-board-footer a { color: #1e4fd8; text-decoration: none; white-space: nowrap; }
+.arrivals-board-footer a:hover { text-decoration: underline; }
+@media (max-width: 700px) {
+  .transit-arrivals-heading { align-items: flex-start; flex-direction: column; }
+  .transit-arrivals-heading h1 { font-size: 24px; }
+  .arrivals-status { align-self: flex-start; }
+  .transit-arrivals-controls { align-items: stretch; flex-direction: column; }
+  .arrival-route-filter select { max-width: 100%; }
+  .arrival-selected-stop { min-width: 0; }
+  .arrivals-board-header { align-items: flex-start; flex-direction: column; padding: 15px; }
+  .arrivals-board-footer { flex-direction: column; padding: 12px 15px; }
+  .arrivals-table { min-width: 560px; }
+}

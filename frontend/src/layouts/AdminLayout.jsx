@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.jsx';
 import {
-  Activity, AlertTriangle, BarChart3, Bus, ChevronLeft, ChevronRight, Cpu,
+  Activity, AlertTriangle, BarChart3, Bus, ChevronLeft, ChevronRight, Clock3, Cpu,
   Database, Gauge, LayoutDashboard, LogOut, Map, MapPin, Menu, Radio,
   Search, Settings2, ShieldCheck, TrendingUp, Upload,
 } from 'lucide-react';
@@ -21,6 +21,7 @@ const groups = [
     { to: '/admin/stops', label: 'Stop management', icon: MapPin },
     { to: '/admin/routes', label: 'Route management', icon: Map },
     { to: '/admin/route-mapping', label: 'BMTC route mapping', icon: Radio },
+    { to: '/admin/timetables', label: 'Timetable & arrivals', icon: Clock3 },
   ] },
   { label: 'Data & insights', items: [
     { to: '/admin/upload', label: 'Data upload', icon: Upload },

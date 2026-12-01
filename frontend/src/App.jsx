@@ -10,6 +10,7 @@ import RoutesPage from './pages/public/RoutesPage.jsx';
 import SearchPage from './pages/public/SearchPage.jsx';
 import RouteDetailPage from './pages/public/RouteDetailPage.jsx';
 import AboutPage from './pages/public/AboutPage.jsx';
+import TransitArrivalsPage from './pages/public/TransitArrivalsPage.jsx';
 import PublicFeaturePage, { FeedNetworkMap } from './pages/public/PublicFeaturePage.jsx';
 import LoginPage from './pages/admin/LoginPage.jsx';
 import SignupPage from './pages/admin/SignupPage.jsx';
@@ -41,7 +42,7 @@ function App() {
           <Route path="/route/:routeId" element={<RouteDetailPage />} />
           <Route path="/map" element={<FeedNetworkMap />} />
           <Route path="/search" element={<SearchPage />} />
-          <Route path="/arrivals" element={<PublicFeaturePage />} />
+          <Route path="/arrivals" element={<TransitArrivalsPage />} />
           <Route path="/tracking" element={<PublicFeaturePage />} />
           <Route path="/stops/crowd" element={<PublicFeaturePage />} />
           <Route path="/recommend/boarding" element={<PublicFeaturePage />} />
@@ -78,6 +79,7 @@ function App() {
             <Route path="/admin/allocation" element={<AllocationPage />} />
             <Route path="/admin/integrity" element={<IntegrityPage />} />
             <Route path="/admin/route-mapping" element={<RouteMappingPage />} />
+            <Route path="/admin/timetables" element={<TransitArrivalsPage adminMode />} />
           </Route>
         </Route>
 

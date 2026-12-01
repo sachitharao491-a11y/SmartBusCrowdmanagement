@@ -24,6 +24,7 @@ from app.schemas.schemas import (
     GatewayResponse,
 )
 from app.services.occupancy_service import calculate_freshness
+from app.services.transit_arrivals import get_stop_arrivals
 
 router = APIRouter(prefix="/api/v1/public", tags=["Public"])
 
@@ -406,6 +407,25 @@ async def list_transit_stops(
         "page_size": page_size,
         "total_pages": (total + page_size - 1) // page_size if total else 0,
     }
+
+
+@router.get("/transit/stops/{stop_id}/arrivals")
+async def get_transit_stop_arrivals(
+    stop_id: str,
+    route: Optional[str] = Query(None, min_length=1, max_length=100),
+    limit: int = Query(30, ge=1, le=100),
+    db: AsyncSession = Depends(get_db),
+):
+    """Combine fresh live predictions with today's active GTFS timetable at a stop."""
+    feed = await get_active_transit_feed(db)
+    stop = await db.execute(select(TransitFeedStop).where(
+        TransitFeedStop.feed_id == feed.id,
+        TransitFeedStop.gtfs_stop_id == stop_id,
+    ))
+    stop = stop.scalar_one_or_none()
+    if not stop:
+        raise HTTPException(status_code=404, detail="Transit feed stop not found")
+    return await get_stop_arrivals(db, feed, stop, route_filter=route, limit=limit)
 
 
 @router.get("/transit/routes/{route_id}/shapes/{shape_id}")
