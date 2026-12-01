@@ -20,7 +20,7 @@ This is a local academic prototype. It is not hardened for deployment on a publi
 
 - The backend connects directly to the configured database. Supabase service credentials belong only in backend environment configuration and must never be placed in `frontend/.env`.
 - No Supabase client is used by the browser, so browser-facing RLS policies are not part of the current access path. The API enforces public/admin/device separation.
-- The current repository has no checked-in Alembic or SQL migration. Local development creates tables from SQLAlchemy metadata at startup. Apply schema changes with a reviewed migration workflow before using a shared PostgreSQL database.
+- Supabase schema changes are tracked as forward SQL migrations under `supabase/migrations/`. Local SQLite development creates missing tables from SQLAlchemy metadata at startup; this does not alter existing columns. Apply the matching SQL migration before deploying a schema change to PostgreSQL/Supabase.
 
 ## Other controls and limitations
 

@@ -454,3 +454,67 @@ async def test_admin_login_wrong_password(client: AsyncClient):
         "password": "WrongPassword!",
     })
     assert response.status_code == 401
+
+
+@pytest.mark.asyncio
+async def test_admin_records_stop_count_and_updates_bus_snapshot(client: AsyncClient, admin_token: str):
+    headers = {"Authorization": f"Bearer {admin_token}"}
+    bus = (await client.post("/api/v1/admin/buses", json={
+        "registration_number": "STOP-COUNT-001", "capacity": 40,
+    }, headers=headers)).json()
+    route = (await client.post("/api/v1/admin/routes", json={
+        "route_number": "STOP-COUNT-R1", "name": "Count Test Route",
+    }, headers=headers)).json()
+    stop = (await client.post("/api/v1/admin/stops", json={
+        "name": "Count Test Stop",
+    }, headers=headers)).json()
+    route_stop = await client.post("/api/v1/admin/route-stops", json={
+        "route_id": route["id"], "stop_id": stop["id"], "stop_order": 1,
+    }, headers=headers)
+    assert route_stop.status_code == 201
+    assignment = await client.post("/api/v1/admin/assignments", json={
+        "bus_id": bus["id"], "route_id": route["id"],
+    }, headers=headers)
+    assert assignment.status_code == 201
+
+    response = await client.post("/api/v1/admin/occupancy/stop-counts", json={
+        "bus_id": bus["id"], "stop_id": stop["id"], "passenger_count": 12,
+    }, headers=headers)
+    assert response.status_code == 201
+    assert response.json()["bus_registration"] == "STOP-COUNT-001"
+    assert response.json()["stop_name"] == "Count Test Stop"
+    assert response.json()["passenger_count"] == 12
+
+    snapshot = await client.get(f"/api/v1/public/occupancy/{bus['id']}")
+    assert snapshot.status_code == 200
+    assert snapshot.json()["current_occupancy"] == 12
+
+    history = await client.get("/api/v1/admin/occupancy/stop-counts", headers=headers)
+    assert history.status_code == 200
+    assert history.json()["total"] == 1
+    assert history.json()["items"][0]["stop_id"] == stop["id"]
+
+    deleted = await client.delete(f"/api/v1/admin/stops/{stop['id']}", headers=headers)
+    assert deleted.status_code == 409
+
+
+@pytest.mark.asyncio
+async def test_admin_cannot_record_stop_count_outside_active_route(client: AsyncClient, admin_token: str):
+    headers = {"Authorization": f"Bearer {admin_token}"}
+    bus = (await client.post("/api/v1/admin/buses", json={
+        "registration_number": "STOP-COUNT-002", "capacity": 40,
+    }, headers=headers)).json()
+    route = (await client.post("/api/v1/admin/routes", json={
+        "route_number": "STOP-COUNT-R2", "name": "Count Test Route 2",
+    }, headers=headers)).json()
+    stop = (await client.post("/api/v1/admin/stops", json={
+        "name": "Unassigned Count Test Stop",
+    }, headers=headers)).json()
+    await client.post("/api/v1/admin/assignments", json={
+        "bus_id": bus["id"], "route_id": route["id"],
+    }, headers=headers)
+
+    response = await client.post("/api/v1/admin/occupancy/stop-counts", json={
+        "bus_id": bus["id"], "stop_id": stop["id"], "passenger_count": 2,
+    }, headers=headers)
+    assert response.status_code == 409

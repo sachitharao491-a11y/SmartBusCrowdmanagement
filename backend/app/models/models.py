@@ -237,6 +237,20 @@ class OccupancyReading(Base):
     bus = relationship("Bus")
 
 
+class StopOccupancyCount(Base):
+    """An administrator's absolute onboard count recorded at a route stop."""
+    __tablename__ = "stop_occupancy_counts"
+
+    id = Column(String(50), primary_key=True, default=new_uuid)
+    bus_id = Column(String(50), ForeignKey("buses.id", ondelete="CASCADE"), nullable=False, index=True)
+    stop_id = Column(String(50), ForeignKey("stops.id", ondelete="RESTRICT"), nullable=False, index=True)
+    passenger_count = Column(Integer, nullable=False)
+    recorded_by = Column(String(255), nullable=False)
+    recorded_at = Column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+
+    __table_args__ = (CheckConstraint("passenger_count >= 0", name="ck_stop_count_nonneg"),)
+
+
 # ─── AdminUser ────────────────────────────────────────────────
 
 class AdminUser(Base):

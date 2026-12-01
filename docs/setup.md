@@ -17,7 +17,7 @@ python -m venv venv
 
 ### 2. Install Dependencies
 ```powershell
-pip install -r requirements.txt
+pip install -r requirements-dev.txt
 ```
 
 If you encounter build errors (missing Rust/C compiler for some packages), try:
@@ -46,7 +46,7 @@ The command prompts for an email, display name, and password without echoing the
 For local SQLite, from `backend/`, choose SQLite explicitly if your `.env` points to another database, then run the importer with the correct source and license details:
 
 ```powershell
-$env:DATABASE_URL = 'sqlite+aiosqlite:///./smart_bus.db'
+$env:DATABASE_URL = 'sqlite+aiosqlite:///./data/smart_bus.db'
 python import_gtfs.py ..\path\to\feed.zip `
   --source-name 'Publisher and feed catalog name' `
   --source-url 'https://source.example/feed' `
@@ -65,7 +65,7 @@ Alternatively, in a local `APP_ENV=development` setup, use **Create the initial 
 uvicorn app.main:app --reload --port 8000
 ```
 
-To view the GTFS feed imported into the local SQLite database, set `$env:DATABASE_URL = 'sqlite+aiosqlite:///./smart_bus.db'` in that same PowerShell session before starting Uvicorn. The remote PostgreSQL import attempt failed on disk capacity and its migration state is not visible through the current backend connection. Do not switch to PostgreSQL expecting this feed to be loaded; resolve the database target and capacity, then apply/verify the migration and import.
+To view the GTFS feed imported into the local SQLite database, set `$env:DATABASE_URL = 'sqlite+aiosqlite:///./data/smart_bus.db'` in that same PowerShell session before starting Uvicorn. The populated local database is stored at `backend/data/smart_bus.db`. The remote PostgreSQL import attempt failed on disk capacity and its migration state is not visible through the current backend connection. Do not switch to PostgreSQL expecting this feed to be loaded; resolve the database target and capacity, then apply/verify the migration and import.
 
 The API is now available at `http://localhost:8000`. Visit `http://localhost:8000/docs` for Swagger UI.
 

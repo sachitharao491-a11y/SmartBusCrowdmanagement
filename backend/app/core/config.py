@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     APP_VERSION: str = "0.1.0"
 
     # --- Database ---
-    DATABASE_URL: str = "sqlite+aiosqlite:///./smart_bus.db"
+    DATABASE_URL: str = "sqlite+aiosqlite:///./data/smart_bus.db"
 
     # --- Supabase (optional for local dev) ---
     SUPABASE_URL: str = ""

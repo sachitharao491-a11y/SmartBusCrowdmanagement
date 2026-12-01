@@ -19,7 +19,7 @@ from app.core.config import settings
 from app.core.security import require_admin, create_access_token, hash_password, verify_password
 from app.models.models import (
     Bus, Route, Stop, RouteStop, BusRouteAssignment, Gateway, Sensor,
-    OccupancyEvent, OccupancySnapshot, AdminUser, Alert, AuditLog, new_uuid, utcnow,
+    OccupancyEvent, OccupancySnapshot, StopOccupancyCount, AdminUser, Alert, AuditLog, new_uuid, utcnow,
 )
 from app.schemas.schemas import (
     BusCreate, BusUpdate, BusResponse,
@@ -29,6 +29,7 @@ from app.schemas.schemas import (
     BusRouteAssignmentCreate, BusRouteAssignmentResponse,
     GatewayCreate, GatewayUpdate, GatewayResponse,
     BusSensorConnectionCreate,
+    StopOccupancyCountCreate, StopOccupancyCountResponse,
     SensorCreate, SensorUpdate, SensorResponse,
     OccupancyEventResponse, OccupancySnapshotResponse,
     AlertResponse, AlertAcknowledge,
@@ -36,7 +37,7 @@ from app.schemas.schemas import (
     AuditLogResponse,
     PaginatedResponse,
 )
-from app.services.occupancy_service import reset_bus_occupancy
+from app.services.occupancy_service import reset_bus_occupancy, classify_crowd, calculate_freshness
 from app.services.audit_service import log_action
 
 logger = logging.getLogger("smart_bus.admin")
@@ -492,6 +493,11 @@ async def admin_delete_stop(
     stop = await db.get(Stop, stop_id)
     if not stop:
         raise HTTPException(404, "Stop not found")
+    has_counts = (await db.execute(select(StopOccupancyCount.id).where(
+        StopOccupancyCount.stop_id == stop_id
+    ).limit(1))).scalar_one_or_none()
+    if has_counts:
+        raise HTTPException(409, "This stop has recorded passenger counts and cannot be deleted")
     await db.delete(stop)
     await log_action(db, actor=user["email"], action="DELETE_STOP",
                      entity_type="stop", entity_id=stop_id)
@@ -502,16 +508,46 @@ async def admin_delete_stop(
 # ROUTE-STOP MANAGEMENT
 # ═══════════════════════════════════════════════════════════════
 
+@router.get("/route-stops", response_model=list[RouteStopResponse])
+async def admin_list_route_stops(
+    route_id: str = Query(...),
+    db: AsyncSession = Depends(get_db), _user: dict = Depends(require_admin),
+):
+    if not await db.get(Route, route_id):
+        raise HTTPException(404, "Route not found")
+    items = (await db.execute(
+        select(RouteStop).options(selectinload(RouteStop.stop))
+        .where(RouteStop.route_id == route_id)
+        .order_by(RouteStop.stop_order)
+    )).scalars().all()
+    return [RouteStopResponse.model_validate(item) for item in items]
+
+
 @router.post("/route-stops", response_model=RouteStopResponse, status_code=201)
 async def admin_add_route_stop(
     data: RouteStopCreate, db: AsyncSession = Depends(get_db), user: dict = Depends(require_admin),
 ):
+    if not await db.get(Route, data.route_id):
+        raise HTTPException(404, "Route not found")
+    if not await db.get(Stop, data.stop_id):
+        raise HTTPException(404, "Stop not found")
+    existing = await db.execute(select(RouteStop).where(
+        RouteStop.route_id == data.route_id,
+        (RouteStop.stop_id == data.stop_id) | (RouteStop.stop_order == data.stop_order),
+    ))
+    conflicts = existing.scalars().all()
+    if any(item.stop_id == data.stop_id for item in conflicts):
+        raise HTTPException(409, "This stop is already assigned to the route")
+    if any(item.stop_order == data.stop_order for item in conflicts):
+        raise HTTPException(409, "That stop order is already in use")
     rs = RouteStop(id=new_uuid(), **data.model_dump())
     db.add(rs)
     await log_action(db, actor=user["email"], action="ADD_ROUTE_STOP",
                      entity_type="route_stop", entity_id=rs.id)
     await db.commit()
-    await db.refresh(rs)
+    rs = (await db.execute(
+        select(RouteStop).options(selectinload(RouteStop.stop)).where(RouteStop.id == rs.id)
+    )).scalar_one()
     return RouteStopResponse.model_validate(rs)
 
 
@@ -802,6 +838,89 @@ async def admin_list_events(
         items=[OccupancyEventResponse.model_validate(e) for e in items],
         total=total, page=page, page_size=page_size,
         total_pages=(total + page_size - 1) // page_size if total > 0 else 0,
+    )
+
+
+@router.get("/occupancy/stop-counts", response_model=PaginatedResponse)
+async def admin_list_stop_counts(
+    page: int = Query(1, ge=1), page_size: int = Query(20, ge=1, le=100),
+    bus_id: Optional[str] = None, stop_id: Optional[str] = None,
+    db: AsyncSession = Depends(get_db), _user: dict = Depends(require_admin),
+):
+    query = select(StopOccupancyCount, Bus, Stop).join(Bus, StopOccupancyCount.bus_id == Bus.id).join(
+        Stop, StopOccupancyCount.stop_id == Stop.id
+    )
+    count_query = select(func.count(StopOccupancyCount.id))
+    if bus_id:
+        query = query.where(StopOccupancyCount.bus_id == bus_id)
+        count_query = count_query.where(StopOccupancyCount.bus_id == bus_id)
+    if stop_id:
+        query = query.where(StopOccupancyCount.stop_id == stop_id)
+        count_query = count_query.where(StopOccupancyCount.stop_id == stop_id)
+    total = (await db.execute(count_query)).scalar() or 0
+    rows = (await db.execute(query.order_by(StopOccupancyCount.recorded_at.desc())
+        .offset((page - 1) * page_size).limit(page_size))).all()
+    items = [StopOccupancyCountResponse(
+        id=count.id, bus_id=count.bus_id, stop_id=count.stop_id,
+        bus_registration=bus.registration_number, stop_name=stop.name,
+        passenger_count=count.passenger_count, recorded_by=count.recorded_by,
+        recorded_at=count.recorded_at,
+    ) for count, bus, stop in rows]
+    return PaginatedResponse(items=items, total=total, page=page, page_size=page_size,
+        total_pages=(total + page_size - 1) // page_size if total else 0)
+
+
+@router.post("/occupancy/stop-counts", response_model=StopOccupancyCountResponse, status_code=201)
+async def admin_record_stop_count(
+    data: StopOccupancyCountCreate,
+    db: AsyncSession = Depends(get_db), user: dict = Depends(require_admin),
+):
+    bus = await db.get(Bus, data.bus_id)
+    stop = await db.get(Stop, data.stop_id)
+    if not bus or not bus.is_active:
+        raise HTTPException(404, "Active bus not found")
+    if not stop or not stop.is_active:
+        raise HTTPException(404, "Active stop not found")
+    assignment = (await db.execute(select(BusRouteAssignment).where(
+        BusRouteAssignment.bus_id == bus.id, BusRouteAssignment.is_active == True
+    ))).scalar_one_or_none()
+    if not assignment:
+        raise HTTPException(409, "Assign this bus to a route before recording a stop count")
+    route_stop = (await db.execute(select(RouteStop.id).where(
+        RouteStop.route_id == assignment.route_id, RouteStop.stop_id == stop.id
+    ))).scalar_one_or_none()
+    if not route_stop:
+        raise HTTPException(409, "This stop is not assigned to the bus's active route")
+
+    now = utcnow()
+    count = StopOccupancyCount(
+        id=new_uuid(), bus_id=bus.id, stop_id=stop.id,
+        passenger_count=data.passenger_count, recorded_by=user["email"], recorded_at=now,
+    )
+    db.add(count)
+    snapshot = (await db.execute(select(OccupancySnapshot).where(
+        OccupancySnapshot.bus_id == bus.id
+    ))).scalar_one_or_none()
+    if snapshot is None:
+        snapshot = OccupancySnapshot(id=new_uuid(), bus_id=bus.id, capacity=bus.capacity)
+        db.add(snapshot)
+    snapshot.current_occupancy = data.passenger_count
+    snapshot.capacity = bus.capacity
+    snapshot.occupancy_percentage = round(data.passenger_count / bus.capacity * 100, 1)
+    snapshot.crowd_level = classify_crowd(data.passenger_count, bus.capacity)
+    snapshot.last_event_at = now
+    snapshot.data_quality = calculate_freshness(now)
+    snapshot.is_simulated = False
+    snapshot.updated_at = now
+    await log_action(db, actor=user["email"], action="RECORD_STOP_OCCUPANCY",
+        entity_type="stop_occupancy_count", entity_id=count.id,
+        details=f"Bus {bus.registration_number}, stop {stop.name}, count {data.passenger_count}")
+    await db.commit()
+    return StopOccupancyCountResponse(
+        id=count.id, bus_id=bus.id, stop_id=stop.id,
+        bus_registration=bus.registration_number, stop_name=stop.name,
+        passenger_count=count.passenger_count, recorded_by=count.recorded_by,
+        recorded_at=count.recorded_at,
     )
 
 

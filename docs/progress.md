@@ -65,10 +65,10 @@ This checklist tracks the project requirements from `Smart_Bus_Crowd_Management_
 ## Phase 9 — Genuine external data readiness
 
 - [x] Keep the public Routes tab in its “This feature will be available soon” state until a feed is supplied, then enable it only after import with clear community-source and schedule-accuracy notices.
-- [x] Audit local databases read-only: the root-level `smart_bus.db` is empty; the configured external database was not inspected or modified. The backend SQLite database was later populated only with the imported GTFS feed.
+- [x] Audit local databases read-only: the original root-level `smart_bus.db` was empty and is preserved under `data/local/`; the configured external database was not inspected or modified. The populated SQLite database is stored under `backend/data/` and contains the imported GTFS feed.
 - [x] Confirm the normal seed command creates no operational records; exact-ID cleanup remains read-only unless explicitly run with `--apply`.
 - [x] Review BMTC dataset sources and document their provenance, limitations, and unresolved access/freshness questions in `docs/data-handoff.md`.
-- [x] Inspect the supplied Mobility Database GTFS ZIP without extracting or importing it; record file hash, row counts, reference checks, and the upstream community-source timetable caveat.
+- [x] Inspect the supplied Mobility Database GTFS ZIP read-only before import; record file hash, row counts, reference checks, and the upstream community-source timetable caveat. Retain the original archive unchanged.
 - [x] Add and run a read-only GTFS structural validator against the supplied ZIP; it passed file/reference/coordinate checks.
 - [x] Document the files, formats, fields, and external access needed for later genuine data integration.
 - [x] Implement a validated, append-only GTFS importer that preserves feed provenance and route variants.

@@ -56,6 +56,15 @@ flowchart TD
 7. Alerts generated if over capacity
 8. Public API serves updated snapshot to frontend
 
+## Manual count at a stop
+
+1. An administrator selects a bus and one of the stops on its active route.
+2. The admin API verifies that bus/route/stop association and records the absolute onboard count with its timestamp and actor in `stop_occupancy_counts`.
+3. The same transaction updates `occupancy_snapshots`, so the live fleet and public occupancy views use the latest observed bus count.
+4. Admin stop-count history reads the individual records; the observation remains tied to the stop where it was made.
+
+Imported GTFS tables are a separate, attributed, read-only network directory. They do not populate operational `routes`, `stops`, or `route_stops`; the route-mapping admin page currently shows suggested name/number matches without saving a mapping. Operational bus assignments therefore use admin-managed route and stop records.
+
 ## Module Responsibilities
 
 | Module | Responsibility |

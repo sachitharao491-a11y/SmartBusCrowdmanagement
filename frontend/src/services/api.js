@@ -3,7 +3,9 @@
  * Uses environment variable for backend URL.
  */
 
-const API_BASE = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+// In Vite development, use the same-origin proxy to avoid browser CORS issues.
+// Production builds can continue using VITE_API_URL for the deployed API host.
+const API_BASE = import.meta.env.DEV ? '' : (import.meta.env.VITE_API_URL || 'http://localhost:8000');
 
 class ApiError extends Error {
   constructor(message, status, data) {
@@ -136,6 +138,11 @@ export const adminApi = {
   updateStop: (id, data) => request(`/api/v1/admin/stops/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteStop: (id) => request(`/api/v1/admin/stops/${id}`, { method: 'DELETE' }),
 
+  // Stops assigned to a route (and therefore shared by buses on that route)
+  getRouteStops: (routeId) => request(`/api/v1/admin/route-stops?route_id=${encodeURIComponent(routeId)}`),
+  addRouteStop: (data) => request('/api/v1/admin/route-stops', { method: 'POST', body: JSON.stringify(data) }),
+  deleteRouteStop: (id) => request(`/api/v1/admin/route-stops/${id}`, { method: 'DELETE' }),
+
   // Gateways
   getGateways: (params = {}) => {
     const qs = new URLSearchParams(params).toString();
@@ -169,6 +176,11 @@ export const adminApi = {
   getSnapshots: () => request('/api/v1/admin/occupancy/snapshots'),
   resetOccupancy: (busId, reason = 'Manual reset') =>
     request(`/api/v1/admin/occupancy/reset/${busId}?reason=${encodeURIComponent(reason)}`, { method: 'POST' }),
+  getStopCounts: (params = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return request(`/api/v1/admin/occupancy/stop-counts?${qs}`);
+  },
+  recordStopCount: (data) => request('/api/v1/admin/occupancy/stop-counts', { method: 'POST', body: JSON.stringify(data) }),
 
   // Alerts
   getAlerts: (params = {}) => {

@@ -34,6 +34,8 @@ GTFS transit endpoints return 503 until a feed is imported and activated. These 
 
 `POST /auth/login` accepts `{ "email": "...", "password": "..." }` and returns a bearer token. Send it as `Authorization: Bearer <token>`. Protected `/admin/*` routes cover buses, routes, stops, route-stop mappings, bus assignments, gateways, sensors, occupancy history/snapshots, alerts, analytics, reconciliation, and audit logs. `POST /auth/register` requires an existing admin token.
 
+Admins can record an absolute onboard count at an assigned route stop with `POST /admin/occupancy/stop-counts` using `{ "bus_id": "...", "stop_id": "...", "passenger_count": 12 }`. The API verifies the bus's active route includes the stop, stores the bus/stop/time/admin history, and updates the bus occupancy snapshot. `GET /admin/occupancy/stop-counts` returns recent records and supports `page`, `page_size`, `bus_id`, and `stop_id` filters. Stops with recorded count history cannot be deleted.
+
 Current credentials are checked against the database on every protected request. Disabled accounts are rejected immediately, and the current database role controls authorization.
 
 ## Device event API

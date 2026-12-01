@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { adminApi } from '../../services/api.js';
 import { useApi } from '../../hooks/useApi.js';
 import { LoadingSpinner, EmptyState, ErrorState } from '../../components/common/StatusStates.jsx';
@@ -9,6 +9,38 @@ function EventsPage() {
   const [busFilter, setBusFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [countBusId, setCountBusId] = useState('');
+  const [countStopId, setCountStopId] = useState('');
+  const [passengerCount, setPassengerCount] = useState('');
+  const [countError, setCountError] = useState('');
+  const [countSaving, setCountSaving] = useState(false);
+  const [assignedStops, setAssignedStops] = useState([]);
+  const [assignedStopsLoading, setAssignedStopsLoading] = useState(false);
+  const [assignedStopsError, setAssignedStopsError] = useState('');
+
+  const { data: buses } = useApi(() => adminApi.getBuses({ page_size: 100, is_active: true }));
+  const { data: assignments } = useApi(() => adminApi.getAssignments({ page_size: 100, is_active: true }));
+  const { data: stopCounts, loading: stopCountsLoading, error: stopCountsError, refetch: refetchStopCounts } = useApi(
+    () => adminApi.getStopCounts({ page: 1, page_size: 25 })
+  );
+  const activeAssignment = (assignments?.items || []).find((item) => item.bus_id === countBusId && item.is_active);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!activeAssignment?.route_id) {
+      setAssignedStops([]);
+      setAssignedStopsLoading(false);
+      setAssignedStopsError('');
+      return () => { cancelled = true; };
+    }
+    setAssignedStopsLoading(true);
+    setAssignedStopsError('');
+    adminApi.getRouteStops(activeAssignment.route_id)
+      .then((items) => { if (!cancelled) setAssignedStops(items); })
+      .catch((err) => { if (!cancelled) setAssignedStopsError(err.message); })
+      .finally(() => { if (!cancelled) setAssignedStopsLoading(false); });
+    return () => { cancelled = true; };
+  }, [activeAssignment?.route_id]);
 
   const { data, loading, error, refetch } = useApi(
     () => adminApi.getEvents({
@@ -20,11 +52,81 @@ function EventsPage() {
     [page, busFilter, typeFilter, statusFilter]
   );
 
+  const recordCount = async (event) => {
+    event.preventDefault();
+    setCountError('');
+    setCountSaving(true);
+    try {
+      await adminApi.recordStopCount({
+        bus_id: countBusId,
+        stop_id: countStopId,
+        passenger_count: Number(passengerCount),
+      });
+      setPassengerCount('');
+      await refetchStopCounts();
+    } catch (err) {
+      setCountError(err.message);
+    } finally {
+      setCountSaving(false);
+    }
+  };
+
   if (loading && !data) return <LoadingSpinner />;
   if (error) return <ErrorState message={error} onRetry={refetch} />;
 
   return (
     <div>
+      <section className="card" style={{ marginBottom: 'var(--space-lg)' }}>
+        <h3 className="card-title">Record passenger count at a stop</h3>
+        <p style={{ color: 'var(--color-text-secondary)', fontSize: 'var(--text-sm)' }}>
+          Enter the current number of passengers onboard when the bus is at the selected stop. This updates the bus occupancy and saves a stop-specific record.
+        </p>
+        {countError && <div className="alert alert-error" role="alert">{countError}</div>}
+        <form onSubmit={recordCount}>
+          <div className="grid-2">
+            <label className="form-group">
+              <span className="form-label">Bus</span>
+              <select className="form-select" value={countBusId} onChange={(event) => { setCountBusId(event.target.value); setCountStopId(''); setCountError(''); }} required>
+                <option value="">Choose a bus</option>
+                {(buses?.items || []).map((bus) => <option key={bus.id} value={bus.id}>{bus.display_name || bus.fleet_number || bus.registration_number}</option>)}
+              </select>
+            </label>
+            <label className="form-group">
+              <span className="form-label">Assigned route stop</span>
+              <select className="form-select" value={countStopId} onChange={(event) => setCountStopId(event.target.value)} disabled={!activeAssignment || assignedStopsLoading} required>
+                <option value="">{!countBusId ? 'Choose a bus first' : !activeAssignment ? 'Bus has no active route' : assignedStopsLoading ? 'Loading stops…' : 'Choose a stop'}</option>
+                {assignedStops.map((routeStop) => routeStop.stop && <option key={routeStop.stop_id} value={routeStop.stop_id}>{routeStop.stop_order}. {routeStop.stop.name}</option>)}
+              </select>
+            </label>
+          </div>
+          {countBusId && !activeAssignment && <div className="alert alert-info">Assign the bus to a route before recording a count at one of its stops.</div>}
+          {assignedStopsError && <div className="alert alert-error">Could not load route stops: {assignedStopsError}</div>}
+          {activeAssignment && !assignedStopsLoading && !assignedStops.length && <div className="alert alert-info">This route has no stops assigned yet. Add stops under Bus-route assignments.</div>}
+          <div className="grid-2" style={{ alignItems: 'end' }}>
+            <label className="form-group">
+              <span className="form-label">Passengers onboard</span>
+              <input type="number" className="form-input" min="0" max="10000" step="1" value={passengerCount} onChange={(event) => setPassengerCount(event.target.value)} required />
+            </label>
+            <button className="btn btn-primary" type="submit" disabled={countSaving || !countBusId || !countStopId || passengerCount === ''}>
+              {countSaving ? 'Saving count…' : 'Save stop count'}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <section className="card" style={{ marginBottom: 'var(--space-lg)' }}>
+        <h3 className="card-title">Recent stop counts</h3>
+        {stopCountsError ? <div className="alert alert-error">{stopCountsError}</div> : stopCountsLoading ? <p>Loading stop counts…</p> : !stopCounts?.items?.length ? (
+          <EmptyState title="No stop counts recorded" message="Counts entered above will be listed here." />
+        ) : <div className="table-container"><table className="table">
+          <thead><tr><th>Bus</th><th>Stop</th><th>Passengers onboard</th><th>Recorded by</th><th>Recorded at</th></tr></thead>
+          <tbody>{stopCounts.items.map((item) => <tr key={item.id}>
+            <td>{item.bus_registration}</td><td>{item.stop_name}</td><td>{item.passenger_count}</td><td>{item.recorded_by}</td>
+            <td style={{ fontSize: 'var(--text-xs)' }}>{formatDateTime(item.recorded_at)}</td>
+          </tr>)}</tbody>
+        </table></div>}
+      </section>
+
       {/* Filters */}
       <div style={{ display: 'flex', gap: 'var(--space-sm)', marginBottom: 'var(--space-lg)', flexWrap: 'wrap' }}>
         <select className="form-select" style={{ width: 'auto' }} value={typeFilter} onChange={(e) => { setTypeFilter(e.target.value); setPage(1); }}>

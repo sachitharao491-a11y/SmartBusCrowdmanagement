@@ -305,6 +305,25 @@ class OccupancyReadingCreate(BaseModel):
     model_config = {"extra": "forbid"}
 
 
+class StopOccupancyCountCreate(BaseModel):
+    bus_id: str
+    stop_id: str
+    passenger_count: int = Field(..., ge=0, le=10000)
+
+
+class StopOccupancyCountResponse(BaseModel):
+    id: str
+    bus_id: str
+    stop_id: str
+    bus_registration: str
+    stop_name: str
+    passenger_count: int
+    recorded_by: str
+    recorded_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
 class OccupancyEventResponse(BaseModel):
     id: str
     event_id: str

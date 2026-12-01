@@ -6,6 +6,7 @@
 erDiagram
     Bus ||--o{ OccupancyEvent : "receives"
     Bus ||--o{ OccupancyReading : "has count history"
+    Bus ||--o{ StopOccupancyCount : "has stop observations"
     Bus ||--o| OccupancySnapshot : "has"
     Bus ||--o{ BusRouteAssignment : "assigned_to"
     Bus ||--o{ Gateway : "has"
@@ -13,6 +14,7 @@ erDiagram
     Route ||--o{ RouteStop : "contains"
     Route ||--o{ BusRouteAssignment : "assigned_from"
     Stop ||--o{ RouteStop : "part_of"
+    Stop ||--o{ StopOccupancyCount : "observed_at"
     Gateway ||--o{ Sensor : "contains"
     Gateway ||--o{ OccupancyReading : "reports"
     
@@ -107,6 +109,15 @@ erDiagram
         datetime recorded_at
         string source
     }
+
+    StopOccupancyCount {
+        string id PK
+        string bus_id FK
+        string stop_id FK
+        int passenger_count
+        string recorded_by
+        datetime recorded_at
+    }
     
     AdminUser {
         string id PK
@@ -144,12 +155,13 @@ erDiagram
 - `OccupancySnapshot.bus_id` is unique (one snapshot per bus)
 - `OccupancySnapshot.current_occupancy` >= 0
 - `RouteStop` has unique constraint on (route_id, stop_order) and (route_id, stop_id)
+- `StopOccupancyCount` records an absolute onboard count only for a stop on the bus's active route. Deleting a stop with recorded counts is rejected to preserve history.
 
 ## Real data and retired seed records
 
 Application startup creates missing tables only; it does not insert users, buses, routes, stops, sensor configurations, or passenger counts. The legacy `python seed.py` entry point is disabled. Create the first administrator with `python create_admin.py`, then register actual buses and sensor associations in the authenticated admin screens.
 
-`python cleanup_seed_data.py` is read-only by default and reports counts for exact stable IDs inserted by the old seed script. Use `--apply` only after reviewing the preview. It does not select records by approximate names and does not remove unrecognized records. The local SQLite database now contains the imported GTFS feed only; buses, admins, sensor assignments, and occupancy records remain empty. The configured external database was not inspected or modified.
+`python cleanup_seed_data.py` is read-only by default and reports counts for exact stable IDs inserted by the old seed script. Use `--apply` only after reviewing the preview. It does not select records by approximate names and does not remove unrecognized records. The current local SQLite database contains one bus, one administrator, the imported GTFS feed, and no gateway, sensor, assignment, or occupancy history records. The configured external database was not inspected or modified. Counts can change as the local database is used.
 
 Gateway rows store `bus_id`, serial port, baud rate, last confirmed heartbeat, connection state, and the most recent reported error. `occupancy_readings` stores each changed absolute count with both the resolved `bus_id` and `gateway_id`; unassigning a gateway preserves those historical rows.
 
@@ -159,11 +171,13 @@ GTFS records live in a separate set of tables (`transit_feed_imports`, `transit_
 
 `python import_gtfs.py <feed.zip> ...` validates the archive, then imports the supported GTFS tables in a single transaction. The SHA-256 makes an exact feed re-import idempotently reject instead of duplicating records. Previous feed versions are retained; `--activate` changes only the selected feed. Fare tables and translations are not currently imported. Applying the GTFS migration is additive and does not rewrite existing route or sensor assignments.
 
+The admin route-mapping page compares GTFS routes to operational routes using names and numbers as suggestions. It does not persist the mapping. Buses, route-stop assignments, and manual stop counts currently use operational `routes` and `stops`; the imported GTFS directory remains separate.
+
 ## Schema creation and Supabase
 
-For local SQLite, the application currently creates missing tables from SQLAlchemy metadata at startup. This is convenient for an isolated prototype database and is not a schema upgrade mechanism.
+For local SQLite, the application currently creates missing tables from SQLAlchemy metadata at startup. This is convenient for an isolated prototype database and does not upgrade existing columns or constraints.
 
-Run `python migrate_local_db.py` from `backend/` to apply additive local SQLite changes for serial configuration. For PostgreSQL/Supabase, apply the forward migration files in `supabase/migrations/` in timestamp order.
+Run `python migrate_local_db.py` from `backend/` to apply additive local SQLite model changes and serial configuration updates. For PostgreSQL/Supabase, apply the forward migration files in `supabase/migrations/` in timestamp order. The stop-count table is created locally from model metadata and remotely by `20261201000000_stop_occupancy_counts.sql`.
 
 For a new, empty Supabase PostgreSQL project, apply [`supabase/migrations/20261121000000_initial_schema.sql`](../supabase/migrations/20261121000000_initial_schema.sql) using the Supabase SQL editor or `psql`, then configure the backend `DATABASE_URL`. This is a baseline schema file; it is not yet managed by Alembic and should only be applied once to an empty database. Future changes need reviewed forward migrations.
 
