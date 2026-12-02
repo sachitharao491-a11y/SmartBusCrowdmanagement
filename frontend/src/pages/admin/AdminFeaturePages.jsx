@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Activity, ArrowDown, ArrowUp, CheckCircle2, Download, FileUp, MapPin, Radio, RefreshCw, ShieldAlert, TrendingUp } from 'lucide-react';
 import { Area, AreaChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
@@ -86,19 +86,54 @@ function IntegrityPage() {
 
 function HeatmapsPage() {
   const [view, setView] = useState('routes');
+  const [crowdDataset, setCrowdDataset] = useState([]);
+  const [datasetLoading, setDatasetLoading] = useState(false);
+  const [datasetDay, setDatasetDay] = useState('All days');
+  const [datasetHour, setDatasetHour] = useState('All hours');
+  const [datasetRoute, setDatasetRoute] = useState('All routes');
   const { data: snapshots, loading: snapshotLoading, error: snapshotError, refetch: refetchSnapshots } = useApi(() => adminApi.getSnapshots());
   const { data: assignments, loading: assignmentLoading, error: assignmentError } = useApi(() => adminApi.getAssignments({ page_size: 100 }));
   const { data: routes } = useApi(() => adminApi.getRoutes({ page_size: 100 }));
   const { data: events, loading: eventLoading, error: eventError } = useApi(() => adminApi.getEventAnalytics({ hours: 24 }));
+  useEffect(() => {
+    if (view !== 'stops' || crowdDataset.length) return;
+    let cancelled = false;
+    setDatasetLoading(true);
+    import('../../data/crowdDataset.js').then(({ crowdDataset: records }) => {
+      if (!cancelled) setCrowdDataset(records);
+    }).finally(() => { if (!cancelled) setDatasetLoading(false); });
+    return () => { cancelled = true; };
+  }, [view, crowdDataset.length]);
   const hourlyEvents = toHourlyCounts(events);
   const routeNames = Object.fromEntries(rowsOf(routes).map((route) => [route.id, route.route_number]));
   const assignmentsByBus = Object.fromEntries(rowsOf(assignments).filter((row) => row.is_active).map((row) => [row.bus_id, routeNames[row.route_id] || row.route_id]));
   const routeRows = Object.entries((snapshots || []).reduce((map, snapshot) => { const route = assignmentsByBus[snapshot.bus_id] || 'Unassigned'; (map[route] ||= []).push(snapshot); return map; }, {})).map(([route, buses]) => ({ route, buses: buses.length, average: buses.reduce((sum, bus) => sum + Number(bus.occupancy_percentage || 0), 0) / buses.length }));
+  const datasetRoutes = [...new Set(crowdDataset.map((row) => row.route))].sort();
+  const datasetDays = [...new Set(crowdDataset.map((row) => row.day_of_week))].sort();
+  const filteredDataset = crowdDataset.filter((row) => (datasetDay === 'All days' || row.day_of_week === datasetDay) && (datasetHour === 'All hours' || row.hour === Number(datasetHour)) && (datasetRoute === 'All routes' || row.route === datasetRoute));
+  const stopHeatRows = Object.values(filteredDataset.reduce((groups, row) => {
+    const stop = groups[row.bus_stop] || (groups[row.bus_stop] = { stop: row.bus_stop, records: 0, average: 0 });
+    stop.records += 1; stop.average += row.occupancy;
+    return groups;
+  }, {})).map((row) => ({ ...row, average: row.average / row.records })).sort((a, b) => b.average - a.average);
+  const datasetAverage = filteredDataset.length ? filteredDataset.reduce((sum, row) => sum + row.occupancy, 0) / filteredDataset.length : 0;
+  const datasetMax = Math.max(1, ...stopHeatRows.map((row) => row.average));
   const maxValue = Math.max(1, ...routeRows.map((row) => row.average));
-  const loading = snapshotLoading || assignmentLoading || eventLoading; const error = snapshotError || assignmentError || eventError;
-  return <div className="admin-feature-page"><section className="admin-feature-intro"><div><h2>Network crowd intensity</h2><p>Intensity is calculated from reported bus occupancy. Stop-level readings are not currently provided by the connected sensors.</p></div><button className="btn btn-secondary" onClick={refetchSnapshots}><RefreshCw size={14} /> Refresh</button></section>
-    <div className="admin-tabs">{[{ id: 'routes', label: 'Route intensity' }, { id: 'hours', label: 'Passenger events by hour' }, { id: 'stops', label: 'Stop coverage' }].map((tab) => <button className={view === tab.id ? 'active' : ''} onClick={() => setView(tab.id)} key={tab.id}>{tab.label}</button>)}</div>
-    {loading ? <LoadingSpinner /> : error ? <ErrorState message={error} onRetry={refetchSnapshots} /> : view === 'routes' ? <div className="card"><h3 className="card-title">Average occupancy by assigned route</h3>{!routeRows.length ? <EmptyState title="No route occupancy data" message="Assigned routes with current sensor snapshots will appear here." /> : <div className="heat-route-list">{routeRows.sort((a, b) => b.average - a.average).map((row) => <div className="heat-route-row" key={row.route}><strong>{row.route}</strong><span>{row.buses} {row.buses === 1 ? 'bus' : 'buses'}</span><div className="heat-cell"><i className={row.average > 90 ? 'hot' : row.average > 75 ? 'warm' : row.average > 50 ? 'moderate' : 'cool'} style={{ width: `${Math.min(100, Math.max(4, row.average / maxValue * 100))}%` }} /></div><b>{percent(row.average)}</b></div>)}</div>}<p className="table-source">Current snapshot average · buses without a route assignment are grouped as Unassigned.</p></div> : view === 'hours' ? <div className="card"><h3 className="card-title">Entry and exit event activity · last 24 hours</h3>{!hourlyEvents.length ? <EmptyState title="No hourly event data" message="Hourly sensor activity will appear when events have been received." /> : <div className="chart-wrap"><ResponsiveContainer width="100%" height={300}><AreaChart data={hourlyEvents}><CartesianGrid stroke="#e5ebf4" strokeDasharray="3 3" /><XAxis dataKey="hour" tick={{ fontSize: 10 }} /><YAxis tick={{ fontSize: 10 }} /><Tooltip /><Area type="monotone" dataKey="ENTRY" stroke="#1e4fd8" fill="#dce8ff" name="Boarding events" /><Area type="monotone" dataKey="EXIT" stroke="#ea580c" fill="#fff0e6" name="Deboarding events" /></AreaChart></ResponsiveContainer></div>}<p className="table-source">Sensor activity is a proxy for network demand; location-level stop intensity is not available.</p></div> : <div className="card"><div className="stop-coverage"><MapPin size={21} /><div><h3>Stop heatmap needs stop-level occupancy</h3><p>Current gateway reports are associated with buses, not individual stops. The stop layer will populate when passenger events include stop identifiers.</p></div></div><Link to="/admin/stops" className="btn btn-secondary">Review stop directory</Link></div>}
+  const loading = view !== 'stops' && (snapshotLoading || assignmentLoading || eventLoading);
+  const error = view !== 'stops' && (snapshotError || assignmentError || eventError);
+  return <div className="admin-feature-page">
+    <section className="admin-feature-intro"><div><h2>Network crowd intensity</h2><p>Compare live fleet snapshots with the uploaded synthetic stop demand data.</p></div><button className="btn btn-secondary" onClick={refetchSnapshots}><RefreshCw size={14} /> Refresh</button></section>
+    <div className="admin-tabs">{[{ id: 'routes', label: 'Route intensity' }, { id: 'hours', label: 'Passenger events by hour' }, { id: 'stops', label: 'Dataset stop intensity' }].map((tab) => <button className={view === tab.id ? 'active' : ''} onClick={() => setView(tab.id)} key={tab.id}>{tab.label}</button>)}</div>
+    {view === 'stops' ? datasetLoading ? <LoadingSpinner message="Loading crowd dataset..." /> : <>
+      <section className="admin-filterbar">
+        <label className="admin-filter-select">Day<select value={datasetDay} onChange={(event) => setDatasetDay(event.target.value)}><option>All days</option>{datasetDays.map((day) => <option key={day}>{day}</option>)}</select></label>
+        <label className="admin-filter-select">Hour<select value={datasetHour} onChange={(event) => setDatasetHour(event.target.value)}><option>All hours</option>{Array.from({ length: 24 }, (_, hour) => <option key={hour} value={hour}>{String(hour).padStart(2, '0')}:00</option>)}</select></label>
+        <label className="admin-filter-select">Route<select value={datasetRoute} onChange={(event) => setDatasetRoute(event.target.value)}><option>All routes</option>{datasetRoutes.map((route) => <option key={route}>{route}</option>)}</select></label>
+        <span className="model-info"><MapPin size={15} /> Synthetic dataset | {filteredDataset.length.toLocaleString()} records</span>
+      </section>
+      <div className="admin-metric-grid"><Metric label="Records in view" value={filteredDataset.length.toLocaleString()} icon={Activity} /><Metric label="Stops in view" value={stopHeatRows.length} icon={MapPin} /><Metric label="Mean occupancy" value={percent(datasetAverage)} icon={TrendingUp} /><Metric label="High / very high" value={filteredDataset.filter((row) => ['High', 'Very High', 'Over Capacity'].includes(row.crowd_level)).length.toLocaleString()} note="Records in current filter" icon={ShieldAlert} /></div>
+      <div className="card"><h3 className="card-title">Average simulated occupancy by stop</h3>{!stopHeatRows.length ? <EmptyState title="No records match these filters" message="Choose a different day, hour, or route." /> : <div className="heat-route-list">{stopHeatRows.map((row) => <div className="heat-route-row" key={row.stop}><strong>{row.stop}</strong><span>{row.records.toLocaleString()} samples</span><div className="heat-cell"><i className={row.average > 90 ? 'hot' : row.average > 75 ? 'warm' : row.average > 50 ? 'moderate' : 'cool'} style={{ width: `${Math.min(100, Math.max(4, row.average / datasetMax * 100))}%` }} /></div><b>{percent(row.average)}</b></div>)}</div>}<p className="table-source">Source: manyata_synthetic_bmtc_crowd_dataset.csv | mean simulated occupancy; no stop coordinates or live readings are included.</p></div>
+    </> : loading ? <LoadingSpinner /> : error ? <ErrorState message={error} onRetry={refetchSnapshots} /> : view === 'routes' ? <div className="card"><h3 className="card-title">Average occupancy by assigned route</h3>{!routeRows.length ? <EmptyState title="No route occupancy data" message="Assigned routes with current sensor snapshots will appear here." /> : <div className="heat-route-list">{routeRows.sort((a, b) => b.average - a.average).map((row) => <div className="heat-route-row" key={row.route}><strong>{row.route}</strong><span>{row.buses} {row.buses === 1 ? 'bus' : 'buses'}</span><div className="heat-cell"><i className={row.average > 90 ? 'hot' : row.average > 75 ? 'warm' : row.average > 50 ? 'moderate' : 'cool'} style={{ width: `${Math.min(100, Math.max(4, row.average / maxValue * 100))}%` }} /></div><b>{percent(row.average)}</b></div>)}</div>}<p className="table-source">Current snapshot average | buses without a route assignment are grouped as Unassigned.</p></div> : <div className="card"><h3 className="card-title">Entry and exit event activity | last 24 hours</h3>{!hourlyEvents.length ? <EmptyState title="No hourly event data" message="Hourly sensor activity will appear when events have been received." /> : <div className="chart-wrap"><ResponsiveContainer width="100%" height={300}><AreaChart data={hourlyEvents}><CartesianGrid stroke="#e5ebf4" strokeDasharray="3 3" /><XAxis dataKey="hour" tick={{ fontSize: 10 }} /><YAxis tick={{ fontSize: 10 }} /><Tooltip /><Area type="monotone" dataKey="ENTRY" stroke="#1e4fd8" fill="#dce8ff" name="Boarding events" /><Area type="monotone" dataKey="EXIT" stroke="#ea580c" fill="#fff0e6" name="Deboarding events" /></AreaChart></ResponsiveContainer></div>}<p className="table-source">Sensor activity is a proxy for network demand.</p></div>}
   </div>;
 }
 

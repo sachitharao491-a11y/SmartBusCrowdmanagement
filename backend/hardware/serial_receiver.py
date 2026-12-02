@@ -3,6 +3,7 @@
 import json
 import logging
 import os
+import re
 import time
 from pathlib import Path
 from urllib.parse import quote
@@ -24,10 +25,15 @@ logger = logging.getLogger("smart_bus.serial")
 
 
 def parse_count(line: str) -> int:
-    """Parse one non-negative onboard count from JSON or a plain integer line."""
+    """Parse one non-negative onboard count from supported serial line formats."""
     value = line.strip()
     if not value:
         raise ValueError("empty serial line")
+    # Common counter firmware writes a human-readable label, for example
+    # ``Crowd Count: 12``. Normalize that form to the documented integer format.
+    labeled = re.fullmatch(r"(?:crowd\s+)?count\s*:\s*(\d+)", value, re.IGNORECASE)
+    if labeled:
+        value = labeled.group(1)
     try:
         decoded = json.loads(value)
     except json.JSONDecodeError:

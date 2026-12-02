@@ -10,8 +10,10 @@ import RoutesPage from './pages/public/RoutesPage.jsx';
 import SearchPage from './pages/public/SearchPage.jsx';
 import RouteDetailPage from './pages/public/RouteDetailPage.jsx';
 import AboutPage from './pages/public/AboutPage.jsx';
+import PublicFeaturePage from './pages/public/PublicFeaturePage.jsx';
+import TransitNetworkMap from './pages/public/TransitNetworkMap.jsx';
 import TransitArrivalsPage from './pages/public/TransitArrivalsPage.jsx';
-import PublicFeaturePage, { FeedNetworkMap } from './pages/public/PublicFeaturePage.jsx';
+import RouteToolsPage from './pages/public/RouteToolsPage.jsx';
 import LoginPage from './pages/admin/LoginPage.jsx';
 import SignupPage from './pages/admin/SignupPage.jsx';
 import DashboardPage from './pages/admin/DashboardPage.jsx';
@@ -40,14 +42,14 @@ function App() {
           <Route path="/routes" element={<RoutesPage />} />
           <Route path="/routes/:routeId" element={<RouteDetailPage />} />
           <Route path="/route/:routeId" element={<RouteDetailPage />} />
-          <Route path="/map" element={<FeedNetworkMap />} />
+          <Route path="/map" element={<TransitNetworkMap />} />
           <Route path="/search" element={<SearchPage />} />
           <Route path="/arrivals" element={<TransitArrivalsPage />} />
           <Route path="/tracking" element={<PublicFeaturePage />} />
           <Route path="/stops/crowd" element={<PublicFeaturePage />} />
-          <Route path="/recommend/boarding" element={<PublicFeaturePage />} />
-          <Route path="/recommend/route" element={<PublicFeaturePage />} />
-          <Route path="/compare" element={<PublicFeaturePage />} />
+          <Route path="/recommend/boarding" element={<RouteToolsPage />} />
+          <Route path="/recommend/route" element={<RouteToolsPage />} />
+          <Route path="/compare" element={<RouteToolsPage />} />
           <Route path="/heatmap" element={<PublicFeaturePage />} />
           <Route path="/help" element={<AboutPage />} />
           <Route path="/live-map" element={<PublicFeaturePage />} />
@@ -79,6 +81,9 @@ function App() {
             <Route path="/admin/allocation" element={<AllocationPage />} />
             <Route path="/admin/integrity" element={<IntegrityPage />} />
             <Route path="/admin/route-mapping" element={<RouteMappingPage />} />
+            <Route path="/admin/compare" element={<RouteToolsPage />} />
+            <Route path="/admin/planner" element={<RouteToolsPage />} />
+            <Route path="/admin/boarding" element={<RouteToolsPage />} />
             <Route path="/admin/timetables" element={<TransitArrivalsPage adminMode />} />
           </Route>
         </Route>

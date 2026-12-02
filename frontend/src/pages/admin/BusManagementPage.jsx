@@ -1,9 +1,9 @@
 import React, { useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { adminApi } from '../../services/api.js';
 import { useApi, useAutoRefresh } from '../../hooks/useApi.js';
 import { LoadingSpinner, EmptyState, ErrorState } from '../../components/common/StatusStates.jsx';
-import { Plus, Edit, Trash2, RotateCcw, Radio, Unplug } from 'lucide-react';
+import { Plus, Edit, Trash2, RotateCcw, Radio, Unplug, MapPin } from 'lucide-react';
 import { getCrowdInfo } from '../../utils/helpers.js';
 
 function BusManagementPage() {
@@ -17,11 +17,22 @@ function BusManagementPage() {
   const [sensorBus, setSensorBus] = useState(null);
   const [sensorForm, setSensorForm] = useState({ gateway_identifier: '', sensor_identifier: '', serial_port: '', baud_rate: 9600, sensor_type: 'IR_BEAM', position: 'entry' });
   const [sensorError, setSensorError] = useState('');
+  const [stopsBus, setStopsBus] = useState(null);
+  const [selectedRouteId, setSelectedRouteId] = useState('');
+  const [selectedStopId, setSelectedStopId] = useState('');
+  const [stopsError, setStopsError] = useState('');
+  const [stopsSaving, setStopsSaving] = useState(false);
 
   const { data, loading, error, refetch } = useApi(() => adminApi.getBuses({ page, page_size: 20, is_active: true, ...(search && { search }) }), [page, search]);
-  const { data: snapshots, loading: snapshotLoading, error: snapshotError, refetch: refetchSnapshots } = useApi(() => adminApi.getSnapshots());
+  const { data: snapshots, loading: snapshotLoading, error: snapshotError, refetch: refetchSnapshots } = useAutoRefresh(() => adminApi.getSnapshots(), 10000);
   const { data: gatewayData, error: gatewayError, refetch: refetchGateways } = useAutoRefresh(() => adminApi.getGateways({ page_size: 100 }), 10000);
   const { data: sensorData, error: sensorDataError, refetch: refetchSensors } = useApi(() => adminApi.getSensors({ page_size: 100 }));
+  const { data: routeData, error: routeDataError, refetch: refetchRoutes } = useApi(() => adminApi.getRoutes({ page_size: 100 }));
+  const { data: assignmentData, error: assignmentDataError, refetch: refetchAssignments } = useApi(() => adminApi.getAssignments({ page_size: 100, is_active: true }));
+  const { data: stopData, error: stopDataError, refetch: refetchStops } = useApi(() => adminApi.getStops({ page_size: 100 }));
+  const { data: routeStops, loading: routeStopsLoading, error: routeStopsError, refetch: refetchRouteStops } = useApi(
+    () => selectedRouteId ? adminApi.getRouteStops(selectedRouteId) : Promise.resolve([]), [selectedRouteId]
+  );
 
   const snapshotMap = {};
   if (snapshots) snapshots.forEach(s => { snapshotMap[s.bus_id] = s; });
@@ -72,6 +83,43 @@ function BusManagementPage() {
     catch (err) { alert(err.message); }
   };
 
+  const openStops = (bus) => {
+    const activeAssignment = assignmentData?.items?.find((assignment) => assignment.bus_id === bus.id && assignment.is_active);
+    setStopsBus(bus);
+    setSelectedRouteId(activeAssignment?.route_id || '');
+    setSelectedStopId('');
+    setStopsError('');
+  };
+
+  const assignedRoute = assignmentData?.items?.find((assignment) => assignment.bus_id === stopsBus?.id && assignment.is_active);
+  const routeIsAssignedToBus = assignedRoute?.route_id === selectedRouteId;
+  const currentRouteStops = routeStops || [];
+  const availableStops = (stopData?.items || []).filter((stop) => stop.is_active && !currentRouteStops.some((routeStop) => routeStop.stop_id === stop.id));
+
+  const handleAssignRoute = async () => {
+    if (!stopsBus || !selectedRouteId) return;
+    setStopsError('');
+    try {
+      if (assignedRoute && assignedRoute.route_id !== selectedRouteId && !window.confirm('Change this bus to the selected route? Its stop list will come from the new route.')) return;
+      await adminApi.createAssignment({ bus_id: stopsBus.id, route_id: selectedRouteId });
+      await refetchAssignments();
+    } catch (err) { setStopsError(err.message); }
+  };
+
+  const handleAddStop = async (event) => {
+    event.preventDefault();
+    if (!stopsBus || !selectedRouteId || !routeIsAssignedToBus || !selectedStopId) return;
+    setStopsError('');
+    setStopsSaving(true);
+    try {
+      const nextOrder = currentRouteStops.reduce((max, item) => Math.max(max, Number(item.stop_order) || 0), 0) + 1;
+      await adminApi.addRouteStop({ route_id: selectedRouteId, stop_id: selectedStopId, stop_order: nextOrder });
+      setSelectedStopId('');
+      await refetchRouteStops();
+    } catch (err) { setStopsError(err.message); }
+    finally { setStopsSaving(false); }
+  };
+
   if (loading) return <LoadingSpinner />;
   if (error) return <ErrorState message={error} onRetry={refetch} />;
 
@@ -80,6 +128,7 @@ function BusManagementPage() {
       {gatewayError && <div className="alert alert-danger">Sensor status could not be loaded. <button className="btn btn-secondary btn-sm" onClick={refetchGateways}>Retry</button></div>}
       {sensorDataError && <div className="alert alert-danger">Sensor configuration could not be loaded. <button className="btn btn-secondary btn-sm" onClick={refetchSensors}>Retry</button></div>}
       {snapshotError && <div className="alert alert-danger">Passenger count data could not be loaded. <button className="btn btn-secondary btn-sm" onClick={refetchSnapshots}>Retry</button></div>}
+      {(routeDataError || assignmentDataError || stopDataError) && <div className="alert alert-danger">Route and stop options could not be loaded. <button className="btn btn-secondary btn-sm" onClick={() => { refetchRoutes(); refetchAssignments(); refetchStops(); }}>Retry</button></div>}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 'var(--space-lg)' }}>
         <span />
         <button className="btn btn-primary" onClick={openCreate}><Plus size={16} /> Add Bus</button>
@@ -91,7 +140,7 @@ function BusManagementPage() {
         <div className="card">
           <div className="table-container">
             <table className="table">
-              <thead><tr><th>Registration</th><th>Display Name</th><th>Capacity</th><th>Status</th><th>Occupancy</th><th>Level</th><th>Sensor</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Registration</th><th>Display Name</th><th>Capacity</th><th>Status</th><th>Passenger count</th><th>Level</th><th>Sensor</th><th>Actions</th></tr></thead>
               <tbody>
                 {data?.items?.map((bus) => {
                   const snap = snapshotMap[bus.id];
@@ -103,11 +152,17 @@ function BusManagementPage() {
                       <td>{bus.display_name || '—'}</td>
                       <td>{bus.capacity}</td>
                       <td><span className={`badge ${bus.is_active ? 'badge-active' : 'badge-inactive'}`}>{bus.is_active ? 'Active' : 'Inactive'}</span></td>
-                      <td>{snapshotLoading ? 'Loading…' : snap && snap.data_quality !== 'UNAVAILABLE' && !snap.is_simulated ? `${snap.current_occupancy}/${snap.capacity}` : 'No data'}</td>
+                      <td title={snap?.updated_at ? `Updated ${new Date(snap.updated_at).toLocaleString()}` : undefined}>
+                        {snapshotLoading && !snap ? 'Loading…' : snap && snap.data_quality !== 'UNAVAILABLE' && !snap.is_simulated ? <>
+                          <strong>{snap.current_occupancy}/{snap.capacity}</strong>
+                          <div style={{ fontSize: 'var(--text-xs)', color: 'var(--color-text-muted)' }}>{snap.data_quality} · {snap.updated_at ? new Date(snap.updated_at).toLocaleTimeString() : ''}</div>
+                        </> : 'No count received'}
+                      </td>
                       <td>{crowd ? <span className={`badge ${crowd.className}`}>{crowd.label}</span> : '—'}</td>
                       <td>{gatewayError ? 'Status unavailable' : !gatewayData ? 'Checking…' : gateway ? <><span className={`badge badge-${gateway.connection_state === 'connected' ? 'active' : gateway.connection_state === 'error' ? 'stale' : 'delayed'}`}>{gateway.connection_state.replace('_', ' ')}</span><div style={{ fontSize: 'var(--text-xs)' }}>{gateway.gateway_identifier}</div></> : 'No sensor connected'}</td>
                       <td>
                         <div style={{ display: 'flex', gap: '4px' }}>
+                          <button className="btn btn-secondary btn-sm" onClick={() => openStops(bus)} disabled={!routeData || !assignmentData || !stopData} title="Assign this bus to a route and manage its stops"><MapPin size={14} /></button>
                           {gateway ? <>
                             <button className="btn btn-secondary btn-sm" onClick={() => openSensorSetup(bus, gateway)} title="Change sensor configuration"><Radio size={14} /></button>
                             <button className="btn btn-secondary btn-sm" onClick={() => handleSensorDisconnect(gateway)} title="Disconnect sensor"><Unplug size={14} /></button>
@@ -196,6 +251,45 @@ function BusManagementPage() {
               </div>
               <div className="modal-actions"><button type="button" className="btn btn-secondary" onClick={() => setSensorBus(null)}>Cancel</button><button type="submit" className="btn btn-primary">Save association</button></div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {stopsBus && (
+        <div className="modal-overlay" onClick={() => setStopsBus(null)}>
+          <div className="modal" onClick={(event) => event.stopPropagation()}>
+            <h3 className="modal-title">Routes and stops · {stopsBus.registration_number}</h3>
+            <p className="alert alert-info">Stops belong to a route and are shared with every bus assigned to that route. Choose the route this bus serves, then add the stops in travel order.</p>
+            {stopsError && <div className="alert alert-danger" role="alert">{stopsError}</div>}
+            <div className="form-group">
+              <label className="form-label" htmlFor="bus-route-select">Bus route</label>
+              <select id="bus-route-select" className="form-select" value={selectedRouteId} onChange={(event) => { setSelectedRouteId(event.target.value); setSelectedStopId(''); setStopsError(''); }}>
+                <option value="">Choose a route</option>
+                {(routeData?.items || []).filter((route) => route.is_active).map((route) => <option key={route.id} value={route.id}>{route.route_number} · {route.name}</option>)}
+              </select>
+            </div>
+            {!routeData?.items?.length && <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)' }}>Create a route first in <Link to="/admin/routes">Route Management</Link>.</p>}
+            {selectedRouteId && !routeIsAssignedToBus && <button className="btn btn-secondary" type="button" onClick={handleAssignRoute}>
+              {assignedRoute ? 'Change bus route' : 'Assign route to bus'}
+            </button>}
+            {selectedRouteId && routeStopsError && <div className="alert alert-danger">Could not load route stops: {routeStopsError}</div>}
+            {selectedRouteId && routeStopsLoading ? <p>Loading assigned stops…</p> : selectedRouteId && <>
+              <h4 style={{ margin: 'var(--space-md) 0 var(--space-sm)' }}>Assigned stops</h4>
+              {!currentRouteStops.length ? <p style={{ color: 'var(--color-text-muted)', marginBottom: 'var(--space-md)' }}>No stops assigned to this route yet.</p> : <ol style={{ paddingLeft: '1.5rem', marginBottom: 'var(--space-md)' }}>
+                {currentRouteStops.map((routeStop) => <li key={routeStop.id} style={{ padding: '3px 0' }}>{routeStop.stop_order}. {routeStop.stop?.name || 'Unnamed stop'}</li>)}
+              </ol>}
+              {!routeIsAssignedToBus && <p style={{ color: 'var(--color-text-muted)', fontSize: 'var(--text-sm)' }}>Assign this route to the bus before adding a stop.</p>}
+              {routeIsAssignedToBus && <form onSubmit={handleAddStop}>
+                {!availableStops.length ? <p style={{ color: 'var(--color-text-muted)' }}>No additional active stops available. <Link to="/admin/stops">Manage stops</Link>.</p> : <div className="grid-2" style={{ alignItems: 'end' }}>
+                  <label className="form-group"><span className="form-label">Add a stop</span><select className="form-select" value={selectedStopId} onChange={(event) => setSelectedStopId(event.target.value)} required>
+                    <option value="">Choose a stop</option>
+                    {availableStops.map((stop) => <option key={stop.id} value={stop.id}>{stop.name}</option>)}
+                  </select></label>
+                  <button className="btn btn-primary" type="submit" disabled={stopsSaving || routeStopsLoading || !selectedStopId}>{stopsSaving ? 'Adding stop…' : 'Assign stop'}</button>
+                </div>}
+              </form>}
+            </>}
+            <div className="modal-actions"><button className="btn btn-secondary" type="button" onClick={() => setStopsBus(null)}>Done</button></div>
           </div>
         </div>
       )}

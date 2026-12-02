@@ -25,15 +25,33 @@ async function request(path, options = {}) {
   }
 
   try {
-    const response = await fetch(url, { ...options, headers });
+    const response = await fetch(url, { ...options, headers, cache: options.cache || 'no-store' });
+
+    const method = (options.method || 'GET').toUpperCase();
+    if (response.ok && method !== 'GET' && path.startsWith('/api/v1/admin/buses')) {
+      window.dispatchEvent(new Event('smartbus:buses-updated'));
+      try {
+        localStorage.setItem('smartbus:buses-updated', String(Date.now()));
+      } catch {
+        // Same-window refresh still works if browser storage is unavailable.
+      }
+    }
 
     if (response.status === 204) return null;
 
     const data = await response.json().catch(() => null);
 
     if (!response.ok) {
+      const detail = data?.detail;
+      const message = typeof detail === 'string'
+        ? detail
+        : Array.isArray(detail)
+          ? detail.map((item) => item?.msg || JSON.stringify(item)).join('; ')
+          : detail && typeof detail === 'object'
+            ? detail.message || JSON.stringify(detail)
+            : `Request failed with status ${response.status}`;
       throw new ApiError(
-        data?.detail || `Request failed with status ${response.status}`,
+        message,
         response.status,
         data
       );
@@ -68,6 +86,14 @@ export const publicApi = {
     const qs = new URLSearchParams(params).toString();
     return request(`/api/v1/public/transit/stops?${qs}`, { skipAuth: true });
   },
+  getJourneyOptions: (fromStopId, toStopId) => {
+    const qs = new URLSearchParams({ from_stop_id: fromStopId, to_stop_id: toStopId }).toString();
+    return request(`/api/v1/public/transit/journey-options?${qs}`, { skipAuth: true });
+  },
+  getNearbyTransitStops: (stopId, limit = 20) => request(
+    `/api/v1/public/transit/stops/${encodeURIComponent(stopId)}/nearby?limit=${limit}`,
+    { skipAuth: true }
+  ),
   getTransitStopArrivals: (stopId, params = {}) => {
     const qs = new URLSearchParams(params).toString();
     return request(`/api/v1/public/transit/stops/${encodeURIComponent(stopId)}/arrivals?${qs}`, { skipAuth: true });

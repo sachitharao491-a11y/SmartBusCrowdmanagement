@@ -4,7 +4,7 @@ import { useAuth } from '../hooks/useAuth.jsx';
 import {
   Activity, AlertTriangle, BarChart3, Bus, ChevronLeft, ChevronRight, Clock3, Cpu,
   Database, Gauge, LayoutDashboard, LogOut, Map, MapPin, Menu, Radio,
-  Search, Settings2, ShieldCheck, TrendingUp, Upload,
+  Search, Settings2, ShieldCheck, TrendingUp, Upload, Filter, Compass,
 } from 'lucide-react';
 
 const groups = [
@@ -22,6 +22,9 @@ const groups = [
     { to: '/admin/routes', label: 'Route management', icon: Map },
     { to: '/admin/route-mapping', label: 'BMTC route mapping', icon: Radio },
     { to: '/admin/timetables', label: 'Timetable & arrivals', icon: Clock3 },
+    { to: '/admin/compare', label: 'Route comparison', icon: Filter },
+    { to: '/admin/planner', label: 'Route planner', icon: TrendingUp },
+    { to: '/admin/boarding', label: 'Smart boarding', icon: Compass },
   ] },
   { label: 'Data & insights', items: [
     { to: '/admin/upload', label: 'Data upload', icon: Upload },

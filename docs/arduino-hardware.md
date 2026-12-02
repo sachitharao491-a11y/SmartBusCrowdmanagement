@@ -66,6 +66,8 @@ or:
 25
 ```
 
+The bridge also accepts the common labeled counter format `Crowd Count: 25`.
+
 Counts must be non-negative integers. This integration treats the value as the number currently onboard. A cumulative count of beam detections is not occupancy and must not be sent to this endpoint. Use the existing ENTRY/EXIT event contract for passenger movement events instead.
 
 ## 6. Data path and APIs

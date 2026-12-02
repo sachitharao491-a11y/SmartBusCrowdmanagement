@@ -15,6 +15,25 @@ function BusListPage() {
     [page, search]
   );
 
+  useEffect(() => {
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') refetchBuses();
+    };
+    const refreshFromOtherTab = (event) => {
+      if (event.key === 'smartbus:buses-updated') refetchBuses();
+    };
+    window.addEventListener('smartbus:buses-updated', refetchBuses);
+    window.addEventListener('focus', refreshWhenVisible);
+    window.addEventListener('storage', refreshFromOtherTab);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      window.removeEventListener('smartbus:buses-updated', refetchBuses);
+      window.removeEventListener('focus', refreshWhenVisible);
+      window.removeEventListener('storage', refreshFromOtherTab);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, [refetchBuses]);
+
   const { data: occupancy, error: occupancyError, refetch: refetchOccupancy } = useAutoRefresh(() => publicApi.getOccupancy(), 15000);
 
   // Build occupancy lookup

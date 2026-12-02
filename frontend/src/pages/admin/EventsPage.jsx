@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { adminApi } from '../../services/api.js';
-import { useApi } from '../../hooks/useApi.js';
+import { useApi, useAutoRefresh } from '../../hooks/useApi.js';
 import { LoadingSpinner, EmptyState, ErrorState } from '../../components/common/StatusStates.jsx';
 import { formatDateTime } from '../../utils/helpers.js';
 
@@ -20,10 +20,14 @@ function EventsPage() {
 
   const { data: buses } = useApi(() => adminApi.getBuses({ page_size: 100, is_active: true }));
   const { data: assignments } = useApi(() => adminApi.getAssignments({ page_size: 100, is_active: true }));
+  const { data: snapshots, loading: snapshotsLoading, error: snapshotsError, refetch: refetchSnapshots } = useAutoRefresh(
+    () => adminApi.getSnapshots(), 10000
+  );
   const { data: stopCounts, loading: stopCountsLoading, error: stopCountsError, refetch: refetchStopCounts } = useApi(
     () => adminApi.getStopCounts({ page: 1, page_size: 25 })
   );
   const activeAssignment = (assignments?.items || []).find((item) => item.bus_id === countBusId && item.is_active);
+  const snapshotByBus = Object.fromEntries((snapshots || []).map((snapshot) => [snapshot.bus_id, snapshot]));
 
   useEffect(() => {
     let cancelled = false;
@@ -76,6 +80,34 @@ function EventsPage() {
 
   return (
     <div>
+      <section className="card" style={{ marginBottom: 'var(--space-lg)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 'var(--space-md)' }}>
+          <div>
+            <h3 className="card-title">Live passenger counts</h3>
+            <p style={{ color: 'var(--color-text-secondary)', fontSize: 'var(--text-sm)' }}>
+              Current onboard counts reported by each bus sensor. Refreshes every 10 seconds.
+            </p>
+          </div>
+          <button className="btn btn-secondary btn-sm" onClick={refetchSnapshots}>Refresh</button>
+        </div>
+        {snapshotsError && <div className="alert alert-error" role="alert">Could not load sensor counts: {snapshotsError}</div>}
+        {snapshotsLoading && !snapshots ? <p>Loading passenger counts…</p> : !(buses?.items || []).length ? (
+          <EmptyState title="No active buses" message="Active bus counts will appear here." />
+        ) : <div className="table-container"><table className="table">
+          <thead><tr><th>Bus</th><th>Passengers onboard</th><th>Sensor data</th><th>Last reading</th></tr></thead>
+          <tbody>{buses.items.map((bus) => {
+            const snapshot = snapshotByBus[bus.id];
+            const hasCount = snapshot && snapshot.data_quality !== 'UNAVAILABLE' && !snapshot.is_simulated;
+            return <tr key={bus.id}>
+              <td><strong>{bus.display_name || bus.fleet_number || bus.registration_number}</strong></td>
+              <td>{hasCount ? `${snapshot.current_occupancy} / ${snapshot.capacity}` : 'No count received'}</td>
+              <td>{hasCount ? <span className={`badge badge-${String(snapshot.data_quality).toLowerCase()}`}>{snapshot.data_quality}</span> : '—'}</td>
+              <td>{hasCount && snapshot.updated_at ? formatDateTime(snapshot.updated_at) : '—'}</td>
+            </tr>;
+          })}</tbody>
+        </table></div>}
+      </section>
+
       <section className="card" style={{ marginBottom: 'var(--space-lg)' }}>
         <h3 className="card-title">Record passenger count at a stop</h3>
         <p style={{ color: 'var(--color-text-secondary)', fontSize: 'var(--text-sm)' }}>

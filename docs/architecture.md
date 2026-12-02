@@ -65,6 +65,10 @@ flowchart TD
 
 Imported GTFS tables are a separate, attributed, read-only network directory. They do not populate operational `routes`, `stops`, or `route_stops`; the route-mapping admin page currently shows suggested name/number matches without saving a mapping. Operational bus assignments therefore use admin-managed route and stop records.
 
+The public Network Map reads stop coordinates from the active GTFS feed and draws them on a Leaflet street map with clustered stop markers. Selecting a route highlights its feed shape when one is available. This is scheduled network geometry only; the map does not display live bus GPS positions. The frontend defaults to OpenStreetMap tiles and shows required attribution; configure `VITE_MAP_TILE_URL` with a compatible tile provider when needed. Map tiles require an internet connection.
+
+The public arrivals board and admin Timetable & arrivals page use the same active GTFS stop, route, trip, calendar, and stop-time records. A FastAPI service fetches Reclaim.city's public Bengaluru GTFS-Realtime trip-updates JSON, caches it for 30 seconds, rejects feed/update timestamps older than five minutes, and joins matching trip/stop IDs to the active schedule. The board shows scheduled arrivals when live predictions are unavailable and labels each row's source. It does not use the ZIP's captured station recording as live data.
+
 ## Module Responsibilities
 
 | Module | Responsibility |

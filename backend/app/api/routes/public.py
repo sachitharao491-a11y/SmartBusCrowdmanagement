@@ -11,6 +11,7 @@ from sqlalchemy import select, func, and_, or_
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
+from sqlalchemy.orm import aliased
 
 from app.db.session import get_db
 from app.models.models import (
@@ -370,7 +371,7 @@ async def get_transit_route(
 @router.get("/transit/stops")
 async def list_transit_stops(
     page: int = Query(1, ge=1),
-    page_size: int = Query(25, ge=1, le=100),
+    page_size: int = Query(25, ge=1, le=5000),
     search: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
 ):
@@ -407,6 +408,130 @@ async def list_transit_stops(
         "page_size": page_size,
         "total_pages": (total + page_size - 1) // page_size if total else 0,
     }
+
+
+@router.get("/transit/journey-options")
+async def transit_journey_options(
+    from_stop_id: str = Query(..., min_length=1, max_length=100),
+    to_stop_id: str = Query(..., min_length=1, max_length=100),
+    db: AsyncSession = Depends(get_db),
+):
+    """Find scheduled GTFS trips that visit the selected stops in travel order."""
+    if from_stop_id == to_stop_id:
+        return {"items": []}
+    feed = await get_active_transit_feed(db)
+
+    async def equivalent_stop_ids(stop_id: str) -> list[str]:
+        selected = await db.get(TransitFeedStop, {"feed_id": feed.id, "gtfs_stop_id": stop_id})
+        if not selected:
+            raise HTTPException(status_code=404, detail=f"Transit stop {stop_id} was not found")
+        # GTFS may put stop times on a platform, its parent station, or a duplicate
+        # stop record for the same physical stop. Resolve only same-name records
+        # within a short walking distance, plus explicit parent/child relations.
+        station_ids = {stop_id}
+        if selected.parent_station:
+            station_ids.add(selected.parent_station)
+        statement = select(TransitFeedStop).where(
+            TransitFeedStop.feed_id == feed.id,
+            or_(
+                TransitFeedStop.gtfs_stop_id.in_(station_ids),
+                TransitFeedStop.parent_station.in_(station_ids),
+                func.lower(func.trim(TransitFeedStop.stop_name)) == selected.stop_name.strip().lower(),
+            ),
+        )
+        candidates = (await db.execute(statement)).scalars().all()
+        from math import asin, cos, radians, sin, sqrt
+        def distance_km(candidate):
+            lat1, lat2 = radians(selected.latitude), radians(candidate.latitude)
+            dlat = lat2 - lat1
+            dlon = radians(candidate.longitude - selected.longitude)
+            a = sin(dlat / 2) ** 2 + cos(lat1) * cos(lat2) * sin(dlon / 2) ** 2
+            return 6371 * 2 * asin(sqrt(a))
+        ids = {stop_id}
+        for candidate in candidates:
+            explicitly_related = candidate.gtfs_stop_id in station_ids or candidate.parent_station in station_ids
+            if explicitly_related or distance_km(candidate) <= 0.08:
+                ids.add(candidate.gtfs_stop_id)
+        return list(ids)
+
+    origin_stop_ids = await equivalent_stop_ids(from_stop_id)
+    destination_stop_ids = await equivalent_stop_ids(to_stop_id)
+    origin = aliased(TransitFeedStopTime)
+    destination = aliased(TransitFeedStopTime)
+    query = select(
+        TransitFeedRoute.gtfs_route_id,
+        TransitFeedRoute.route_short_name,
+        TransitFeedRoute.route_long_name,
+        TransitFeedTrip.trip_headsign,
+        origin.departure_time,
+        destination.arrival_time,
+        origin.stop_sequence.label("origin_sequence"),
+        destination.stop_sequence.label("destination_sequence"),
+    ).join(
+        TransitFeedTrip,
+        and_(TransitFeedTrip.feed_id == TransitFeedRoute.feed_id,
+             TransitFeedTrip.gtfs_route_id == TransitFeedRoute.gtfs_route_id),
+    ).join(
+        origin,
+        and_(origin.feed_id == TransitFeedTrip.feed_id,
+             origin.gtfs_trip_id == TransitFeedTrip.gtfs_trip_id),
+    ).join(
+        destination,
+        and_(destination.feed_id == TransitFeedTrip.feed_id,
+             destination.gtfs_trip_id == TransitFeedTrip.gtfs_trip_id),
+    ).where(
+        TransitFeedRoute.feed_id == feed.id,
+        origin.gtfs_stop_id.in_(origin_stop_ids),
+        destination.gtfs_stop_id.in_(destination_stop_ids),
+        origin.stop_sequence < destination.stop_sequence,
+    ).distinct().limit(500)
+    rows = (await db.execute(query)).all()
+    return {"items": [{
+        "route_id": row.gtfs_route_id,
+        "route_short_name": row.route_short_name,
+        "route_long_name": row.route_long_name,
+        "headsign": row.trip_headsign,
+        "departure_time": row.departure_time,
+        "arrival_time": row.arrival_time,
+        "stop_count": max(0, int(row.destination_sequence or 0) - int(row.origin_sequence or 0)),
+    } for row in rows]}
+
+
+@router.get("/transit/stops/{stop_id}/nearby")
+async def nearby_transit_stops(
+    stop_id: str,
+    limit: int = Query(20, ge=1, le=100),
+    db: AsyncSession = Depends(get_db),
+):
+    """Return coordinate-nearby stops, ordered by straight-line distance."""
+    feed = await get_active_transit_feed(db)
+    selected = await db.execute(select(TransitFeedStop).where(
+        TransitFeedStop.feed_id == feed.id,
+        TransitFeedStop.gtfs_stop_id == stop_id,
+    ))
+    selected = selected.scalar_one_or_none()
+    if not selected:
+        raise HTTPException(status_code=404, detail="Transit feed stop not found")
+    # A small coordinate window keeps the candidate query bounded; haversine ordering is done below.
+    lat_delta = 0.045
+    lon_delta = 0.055
+    candidates = (await db.execute(select(TransitFeedStop).where(
+        TransitFeedStop.feed_id == feed.id,
+        TransitFeedStop.gtfs_stop_id != stop_id,
+        TransitFeedStop.latitude.between(selected.latitude - lat_delta, selected.latitude + lat_delta),
+        TransitFeedStop.longitude.between(selected.longitude - lon_delta, selected.longitude + lon_delta),
+    ))).scalars().all()
+    from math import asin, cos, radians, sin, sqrt
+    def distance(stop):
+        lat1, lat2 = radians(selected.latitude), radians(stop.latitude)
+        dlat = lat2 - lat1
+        dlon = radians(stop.longitude - selected.longitude)
+        a = sin(dlat / 2) ** 2 + cos(lat1) * cos(lat2) * sin(dlon / 2) ** 2
+        return 6371 * 2 * asin(sqrt(a))
+    items = sorted(candidates, key=distance)[:limit]
+    return {"items": [{"id": stop.gtfs_stop_id, "stop_name": stop.stop_name,
+        "latitude": stop.latitude, "longitude": stop.longitude,
+        "distance_km": round(distance(stop), 2)} for stop in items]}
 
 
 @router.get("/transit/stops/{stop_id}/arrivals")
