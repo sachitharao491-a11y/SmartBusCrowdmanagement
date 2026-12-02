@@ -5,7 +5,7 @@ Pydantic schemas for request/response validation.
 from datetime import datetime
 from typing import Optional, List
 import re
-from pydantic import BaseModel, Field, field_validator, computed_field
+from pydantic import BaseModel, Field, field_validator, computed_field, model_validator
 
 
 # ─── Bus Schemas ───────────────────────────────────────────────
@@ -308,7 +308,14 @@ class OccupancyReadingCreate(BaseModel):
 class StopOccupancyCountCreate(BaseModel):
     bus_id: str
     stop_id: str
-    passenger_count: int = Field(..., ge=0, le=10000)
+    passenger_count: Optional[int] = Field(None, ge=0, le=10000)
+    use_sensor_reading: bool = False
+
+    @model_validator(mode="after")
+    def require_manual_or_sensor_count(self):
+        if self.passenger_count is None and not self.use_sensor_reading:
+            raise ValueError("Provide a passenger count or request the latest sensor reading")
+        return self
 
 
 class StopOccupancyCountResponse(BaseModel):
@@ -318,6 +325,9 @@ class StopOccupancyCountResponse(BaseModel):
     bus_registration: str
     stop_name: str
     passenger_count: int
+    previous_passenger_count: Optional[int] = None
+    passenger_change: Optional[int] = None
+    movement: Optional[str] = None
     recorded_by: str
     recorded_at: datetime
 

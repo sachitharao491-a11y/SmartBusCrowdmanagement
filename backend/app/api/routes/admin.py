@@ -847,7 +847,11 @@ async def admin_list_stop_counts(
     bus_id: Optional[str] = None, stop_id: Optional[str] = None,
     db: AsyncSession = Depends(get_db), _user: dict = Depends(require_admin),
 ):
-    query = select(StopOccupancyCount, Bus, Stop).join(Bus, StopOccupancyCount.bus_id == Bus.id).join(
+    previous_count = func.lag(StopOccupancyCount.passenger_count).over(
+        partition_by=(StopOccupancyCount.bus_id, StopOccupancyCount.stop_id),
+        order_by=(StopOccupancyCount.recorded_at.asc(), StopOccupancyCount.id.asc()),
+    ).label("previous_passenger_count")
+    query = select(StopOccupancyCount, Bus, Stop, previous_count).join(Bus, StopOccupancyCount.bus_id == Bus.id).join(
         Stop, StopOccupancyCount.stop_id == Stop.id
     )
     count_query = select(func.count(StopOccupancyCount.id))
@@ -858,14 +862,17 @@ async def admin_list_stop_counts(
         query = query.where(StopOccupancyCount.stop_id == stop_id)
         count_query = count_query.where(StopOccupancyCount.stop_id == stop_id)
     total = (await db.execute(count_query)).scalar() or 0
-    rows = (await db.execute(query.order_by(StopOccupancyCount.recorded_at.desc())
+    rows = (await db.execute(query.order_by(StopOccupancyCount.recorded_at.desc(), StopOccupancyCount.id.desc())
         .offset((page - 1) * page_size).limit(page_size))).all()
     items = [StopOccupancyCountResponse(
         id=count.id, bus_id=count.bus_id, stop_id=count.stop_id,
         bus_registration=bus.registration_number, stop_name=stop.name,
         passenger_count=count.passenger_count, recorded_by=count.recorded_by,
+        previous_passenger_count=previous,
+        passenger_change=(count.passenger_count - previous) if previous is not None else None,
+        movement=("BOARDED" if count.passenger_count > previous else "DEBOARDED" if count.passenger_count < previous else "NO_CHANGE") if previous is not None else None,
         recorded_at=count.recorded_at,
-    ) for count, bus, stop in rows]
+    ) for count, bus, stop, previous in rows]
     return PaginatedResponse(items=items, total=total, page=page, page_size=page_size,
         total_pages=(total + page_size - 1) // page_size if total else 0)
 
@@ -892,10 +899,43 @@ async def admin_record_stop_count(
     if not route_stop:
         raise HTTPException(409, "This stop is not assigned to the bus's active route")
 
+    passenger_count = data.passenger_count
+    if data.use_sensor_reading:
+        gateway = (await db.execute(select(Gateway).where(
+            Gateway.bus_id == bus.id,
+            Gateway.status == "connected",
+            Gateway.last_count.is_not(None),
+            Gateway.last_count_at.is_not(None),
+            Gateway.last_seen_at.is_not(None),
+        ).order_by(Gateway.last_count_at.desc()).limit(1))).scalar_one_or_none()
+        if not gateway:
+            raise HTTPException(409, "No connected sensor with a recent onboard count is available for this bus")
+        now = utcnow()
+        sensor_time = gateway.last_count_at
+        if sensor_time.tzinfo is None:
+            sensor_time = sensor_time.replace(tzinfo=timezone.utc)
+        heartbeat_time = gateway.last_seen_at
+        if heartbeat_time.tzinfo is None:
+            heartbeat_time = heartbeat_time.replace(tzinfo=timezone.utc)
+        sensor_age = (now - sensor_time).total_seconds()
+        heartbeat_age = (now - heartbeat_time).total_seconds()
+        if sensor_age < -5 or sensor_age > settings.OCCUPANCY_FRESHNESS_LIVE_SECONDS:
+            raise HTTPException(409, "The latest sensor count is stale. Wait for a fresh reading or enter a count manually")
+        if heartbeat_age < -5 or heartbeat_age > settings.GATEWAY_HEARTBEAT_TIMEOUT_SECONDS:
+            raise HTTPException(409, "The sensor bridge is disconnected. Wait for it to reconnect or enter a count manually")
+        passenger_count = gateway.last_count
+    if passenger_count is None:
+        raise HTTPException(422, "Provide a passenger count or use the latest sensor reading")
+
+    previous_count = (await db.execute(select(StopOccupancyCount.passenger_count).where(
+        StopOccupancyCount.bus_id == bus.id,
+        StopOccupancyCount.stop_id == stop.id,
+    ).order_by(StopOccupancyCount.recorded_at.desc(), StopOccupancyCount.id.desc()).limit(1))).scalar_one_or_none()
+
     now = utcnow()
     count = StopOccupancyCount(
         id=new_uuid(), bus_id=bus.id, stop_id=stop.id,
-        passenger_count=data.passenger_count, recorded_by=user["email"], recorded_at=now,
+        passenger_count=passenger_count, recorded_by=user["email"], recorded_at=now,
     )
     db.add(count)
     snapshot = (await db.execute(select(OccupancySnapshot).where(
@@ -904,24 +944,46 @@ async def admin_record_stop_count(
     if snapshot is None:
         snapshot = OccupancySnapshot(id=new_uuid(), bus_id=bus.id, capacity=bus.capacity)
         db.add(snapshot)
-    snapshot.current_occupancy = data.passenger_count
+    snapshot.current_occupancy = passenger_count
     snapshot.capacity = bus.capacity
-    snapshot.occupancy_percentage = round(data.passenger_count / bus.capacity * 100, 1)
-    snapshot.crowd_level = classify_crowd(data.passenger_count, bus.capacity)
+    snapshot.occupancy_percentage = round(passenger_count / bus.capacity * 100, 1)
+    snapshot.crowd_level = classify_crowd(passenger_count, bus.capacity)
     snapshot.last_event_at = now
     snapshot.data_quality = calculate_freshness(now)
     snapshot.is_simulated = False
     snapshot.updated_at = now
     await log_action(db, actor=user["email"], action="RECORD_STOP_OCCUPANCY",
         entity_type="stop_occupancy_count", entity_id=count.id,
-        details=f"Bus {bus.registration_number}, stop {stop.name}, count {data.passenger_count}")
+        details=f"Bus {bus.registration_number}, stop {stop.name}, count {passenger_count}")
     await db.commit()
     return StopOccupancyCountResponse(
         id=count.id, bus_id=bus.id, stop_id=stop.id,
         bus_registration=bus.registration_number, stop_name=stop.name,
-        passenger_count=count.passenger_count, recorded_by=count.recorded_by,
+        passenger_count=count.passenger_count,
+        previous_passenger_count=previous_count,
+        passenger_change=(count.passenger_count - previous_count) if previous_count is not None else None,
+        movement=("BOARDED" if count.passenger_count > previous_count else "DEBOARDED" if count.passenger_count < previous_count else "NO_CHANGE") if previous_count is not None else None,
+        recorded_by=count.recorded_by,
         recorded_at=count.recorded_at,
     )
+
+
+@router.delete("/occupancy/stop-counts/{stop_count_id}", status_code=204)
+async def admin_delete_stop_count(
+    stop_count_id: str,
+    db: AsyncSession = Depends(get_db), user: dict = Depends(require_admin),
+):
+    """Delete one stop-count history record without changing current occupancy."""
+    count = await db.get(StopOccupancyCount, stop_count_id)
+    if not count:
+        raise HTTPException(404, "Stop count not found")
+    await log_action(
+        db, actor=user["email"], action="DELETE_STOP_OCCUPANCY_COUNT",
+        entity_type="stop_occupancy_count", entity_id=count.id,
+        details=f"Deleted stop-count history record for bus {count.bus_id} at stop {count.stop_id}",
+    )
+    await db.delete(count)
+    await db.commit()
 
 
 @router.get("/occupancy/snapshots", response_model=list[OccupancySnapshotResponse])

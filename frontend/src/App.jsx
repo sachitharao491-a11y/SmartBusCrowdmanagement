@@ -14,6 +14,7 @@ import PublicFeaturePage from './pages/public/PublicFeaturePage.jsx';
 import TransitNetworkMap from './pages/public/TransitNetworkMap.jsx';
 import TransitArrivalsPage from './pages/public/TransitArrivalsPage.jsx';
 import RouteToolsPage from './features/route-tools/RouteToolsPage.jsx';
+import PublicHeatmapPage from './features/crowd-heatmap/PublicHeatmapPage.jsx';
 import LoginPage from './pages/admin/LoginPage.jsx';
 import SignupPage from './pages/admin/SignupPage.jsx';
 import DashboardPage from './pages/admin/DashboardPage.jsx';
@@ -50,7 +51,7 @@ function App() {
           <Route path="/recommend/boarding" element={<RouteToolsPage />} />
           <Route path="/recommend/route" element={<RouteToolsPage />} />
           <Route path="/compare" element={<RouteToolsPage />} />
-          <Route path="/heatmap" element={<PublicFeaturePage />} />
+          <Route path="/heatmap" element={<PublicHeatmapPage />} />
           <Route path="/help" element={<AboutPage />} />
           <Route path="/live-map" element={<PublicFeaturePage />} />
           <Route path="/predictions" element={<PublicFeaturePage />} />

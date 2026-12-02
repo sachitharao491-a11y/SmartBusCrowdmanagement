@@ -211,6 +211,7 @@ export const adminApi = {
     return request(`/api/v1/admin/occupancy/stop-counts?${qs}`);
   },
   recordStopCount: (data) => request('/api/v1/admin/occupancy/stop-counts', { method: 'POST', body: JSON.stringify(data) }),
+  deleteStopCount: (id) => request(`/api/v1/admin/occupancy/stop-counts/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
   // Alerts
   getAlerts: (params = {}) => {

@@ -1,0 +1,23 @@
+.public-heatmap-page { max-width: 1180px; margin: 0 auto; }
+.heatmap-data-pill { display: inline-flex; align-items: center; gap: 6px; padding: 7px 10px; border: 1px solid #f2d9a6; border-radius: 99px; color: #8b5b0b; background: #fff9e9; font-size: 10px; white-space: nowrap; }
+.heatmap-filters { display: flex; align-items: end; flex-wrap: wrap; gap: 12px; margin: 16px 0 12px; padding: 13px; border: 1px solid #e1e8f2; border-radius: 9px; background: #fff; }
+.heatmap-filters>label { min-width: 130px; display: grid; gap: 5px; color: #52647e; font-size: 10px; }
+.heatmap-filters select { min-height: 35px; padding: 7px 9px; border: 1px solid #dce5f2; border-radius: 6px; color: #344864; background: white; font: inherit; }
+.heatmap-kpi { min-width: 125px; display: flex; align-items: center; gap: 7px; padding: 5px 9px; color: #71809a; font-size: 9px; }
+.heatmap-kpi svg { color: #1e4fd8; }
+.heatmap-kpi strong { color: #19365f; font-size: 14px; }
+.heatmap-alert { display: flex; align-items: center; gap: 8px; margin: 10px 0; padding: 10px 12px; border: 1px solid #f2d9a6; border-radius: 8px; color: #83540a; background: #fff9e9; font-size: 10px; }
+.heatmap-alert.is-error { border-color: #f4c7c2; color: #a12b20; background: #fff4f2; }
+.heatmap-map-shell { position: relative; height: min(66vh, 620px); min-height: 390px; overflow: hidden; border: 1px solid #dce5f2; border-radius: 10px; background: #edf3f8; }
+.public-heatmap-map { width: 100%; height: 100%; background: #e9f0f6; }
+.public-heatmap-map .leaflet-container { width: 100%; height: 100%; font: inherit; }
+.heatmap-legend { position: absolute; z-index: 500; right: 14px; bottom: 15px; display: grid; gap: 7px; min-width: 135px; padding: 11px 12px; border: 1px solid #dce5f2; border-radius: 8px; color: #62738d; background: #ffffffed; box-shadow: 0 3px 12px #18376c18; font-size: 9px; }
+.heatmap-legend strong { margin-bottom: 2px; color: #314762; font-size: 10px; }
+.heatmap-legend span { display: flex; align-items: center; gap: 7px; }
+.heatmap-legend i { width: 9px; height: 9px; border-radius: 50%; }
+.heatmap-loading { position: absolute; z-index: 510; top: 13px; left: 50%; display: flex; align-items: center; gap: 7px; padding: 8px 11px; border: 1px solid #dce5f2; border-radius: 99px; color: #536783; background: white; box-shadow: 0 3px 12px #18376c18; font-size: 9px; transform: translateX(-50%); white-space: nowrap; }
+.heatmap-spinner { animation: heatmap-spin 1s linear infinite; }
+@keyframes heatmap-spin { to { transform: rotate(360deg); } }
+.heatmap-disclaimer { margin-top: 10px; color: #78879d; font-size: 9px; line-height: 1.6; }
+.heatmap-empty { margin-top: 12px; color: #697a93; font-size: 11px; }
+@media(max-width:600px) { .heatmap-map-shell { min-height: 440px; height: 58vh; }.heatmap-filters { align-items: stretch; }.heatmap-filters>label { flex: 1 1 38%; }.heatmap-kpi { flex: 1 1 40%; padding-left: 0; } }

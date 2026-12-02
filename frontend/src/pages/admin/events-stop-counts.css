@@ -1,0 +1,13 @@
+.form-help { display: block; margin-top: 5px; color: #728199; font-size: 10px; line-height: 1.5; }
+.stop-count-movement { display: inline-flex; align-items: center; gap: 4px; padding: 4px 7px; border-radius: 99px; font-size: 10px; font-weight: 650; white-space: nowrap; }
+.stop-count-movement.boarded { color: #14753b; background: #eaf8ef; }
+.stop-count-movement.deboarded { color: #b42318; background: #fff0ee; }
+.stop-count-movement.neutral { color: #64748b; background: #f0f3f8; }
+.stop-count-previous { display: block; margin-top: 4px; color: #8491a5; font-size: 9px; }
+.stop-count-delete { min-width: 73px; }
+.live-count-add { min-width: 70px; }
+.quick-stop-count-modal { width: min(92vw, 480px); }
+.quick-stop-count-bus { margin: -8px 0 14px; color: #6c7b92; font-size: 12px; }
+.quick-stop-count-reading { display: grid; gap: 4px; margin-bottom: 14px; padding: 12px; border: 1px solid #cfe9d7; border-radius: 8px; color: #52715c; background: #f1faf3; font-size: 10px; }
+.quick-stop-count-reading strong { color: #16723a; font-size: 16px; }
+.quick-stop-count-reading small { color: #738b78; font-size: 9px; }
