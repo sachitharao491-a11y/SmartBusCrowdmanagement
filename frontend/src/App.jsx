@@ -13,7 +13,7 @@ import AboutPage from './pages/public/AboutPage.jsx';
 import PublicFeaturePage from './pages/public/PublicFeaturePage.jsx';
 import TransitNetworkMap from './pages/public/TransitNetworkMap.jsx';
 import TransitArrivalsPage from './pages/public/TransitArrivalsPage.jsx';
-import RouteToolsPage from './pages/public/RouteToolsPage.jsx';
+import RouteToolsPage from './features/route-tools/RouteToolsPage.jsx';
 import LoginPage from './pages/admin/LoginPage.jsx';
 import SignupPage from './pages/admin/SignupPage.jsx';
 import DashboardPage from './pages/admin/DashboardPage.jsx';

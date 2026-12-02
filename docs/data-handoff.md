@@ -1,6 +1,6 @@
 # Genuine Data Handoff Checklist
 
-No fabricated operational records are used. The uploaded BMTC community GTFS feed has been structurally validated and imported locally with source and accuracy notes. Its route network, representative scheduled patterns, and feed geometry are available locally. Additional data-dependent features remain disabled until their genuine sources are supplied and validated.
+No fabricated buses, routes, passenger counts, or sensor readings are inserted into the operational database. The community-sourced GTFS feed has been structurally validated and imported locally with source and accuracy notes. Its route network, representative scheduled patterns, and feed geometry are available locally. The public route planner and smart boarding tools use this network and stop coordinates; crowd ranking in those tools is illustrative only and uses the synthetic sample described below. Live fleet positions and historical crowd predictions still require their own verified sources.
 
 ## BMTC network explorer (required)
 
@@ -77,4 +77,8 @@ This uploaded feed has now been imported and activated in the local `backend/dat
 
 The configured PostgreSQL database reported a disk-space error during a transactional feed import. A subsequent read-only catalog check through the current backend connection did not list GTFS tables, so the reported migration operation is not verifiable from this connection and no remote feed rows are confirmed. Do not retry until the database target is confirmed and sufficient storage is available. The current local database contains the imported transit feed, one registered bus and one administrator, but no gateway, sensor, bus-route assignment, or occupancy history. The supplied import occupies about 1.2 GB in SQLite; account for storage and ODbL obligations before loading it into a remote database.
 
-The feed is useful as a community-sourced network snapshot, but it is not an official BMTC feed and its timetable accuracy is explicitly limited. The public Routes tab is enabled for browsing with this provenance and warning visible. It does not claim official coverage or show live arrivals. No fabricated operational data was added.
+The feed is useful as a community-sourced network snapshot, but it is not an official BMTC feed and its timetable accuracy is explicitly limited. The public Routes, route planner, and smart boarding pages use it with provenance and accuracy caveats. Timetable arrivals may be supplemented by the separate Reclaim.city trip-update feed described above; these are not official BMTC guarantees. No synthetic data is written into operational records.
+
+### Synthetic crowd demonstration sample
+
+`frontend/src/data/manyata_synthetic_bmtc_crowd_dataset.csv` contains simulated route/stop occupancy values for interface demonstrations. The route planner and smart boarding tools may use matching labels to show an illustrative sample crowd estimate. This CSV is not a verified source, does not represent current passengers, and must not be used for operational decisions or predictions. Keep the synthetic label visible wherever its values are displayed.

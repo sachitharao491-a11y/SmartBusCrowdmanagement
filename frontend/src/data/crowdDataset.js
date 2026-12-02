@@ -1,4 +1,4 @@
-import datasetCsv from '../../../manyata_synthetic_bmtc_crowd_dataset.csv?raw';
+import datasetCsv from './manyata_synthetic_bmtc_crowd_dataset.csv?raw';
 
 function parseCsv(text) {
   const rows = [];
