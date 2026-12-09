@@ -169,6 +169,11 @@ pytest tests/ -v
 - No real-time WebSocket in initial prototype (REST polling used)
 - Security is functional but not hardened for production deployment
 
+# What is Smart Bus Crowd Management? How it will work
+[![Architecture diagram of rohithranp-collab/smartbuscrowdmanagement](https://gitdiagram.com/rohithranp-collab/smartbuscrowdmanagement/diagram.png)](https://gitdiagram.com/rohithranp-collab/smartbuscrowdmanagement?utm_source=readme&utm_medium=picture)
+<img width="10551" height="10045" alt="diagram (1)" src="https://github.com/user-attachments/assets/839a1b2f-1613-4d88-9b17-c6906c83bff6" />
+
+
 ## License
 
 
